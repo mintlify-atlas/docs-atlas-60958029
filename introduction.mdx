@@ -1,0 +1,86 @@
+---
+title: "What is LebriJaleo? Cultural Events for Lebrija"
+description: "LebriJaleo connects residents and visitors with cultural events in Lebrija, Spain — flamenco, gastronomy, theatre, music, and more — on web and mobile."
+keywords: ["LebriJaleo", "cultural events", "Lebrija", "event platform", "flamenco"]
+---
+
+LebriJaleo is a full-stack platform built to bring Lebrija's cultural calendar to life. Residents, visitors, and event organizers share one space where they can discover upcoming events, save favorites, follow organizers, and publish new events to the community.
+
+## Who LebriJaleo is for
+
+The platform is designed around three distinct user roles. Every account starts as a **Cliente** and can be promoted by an Administrator.
+
+<CardGroup cols={2}>
+  <Card title="Cliente" icon="user" href="/features/user-roles">
+    Browse the full event cartelera, save favorites, follow organizers and other users, and manage a personal profile. The default role for all new sign-ups.
+  </Card>
+  <Card title="Empresario" icon="store" href="/features/user-roles">
+    Everything a Cliente can do, plus the ability to create, edit, and manage events with posters, pricing, category, capacity, and scheduling details.
+  </Card>
+  <Card title="Administrador" icon="shield" href="/features/user-roles">
+    Grants and revokes the Empresario role for other users. Admins can also edit and delete any event created by organizers they manage.
+  </Card>
+  <Card title="Becoming an organizer" icon="arrow-up-right" href="/quickstart">
+    Any Cliente can request the Empresario role by contacting an Administrator. Once granted, organizer tools appear immediately in the dashboard.
+  </Card>
+</CardGroup>
+
+## Core features
+
+<CardGroup cols={2}>
+  <Card title="Event cartelera" icon="calendar-days" href="/features/events">
+    A filterable grid of upcoming cultural events. Filter by category (Flamenco, Gastronomía, Música, Teatro, Arte, and more), date range, or free-text search across event names and venues.
+  </Card>
+  <Card title="Favorites" icon="heart" href="/features/favorites">
+    Save any event with a single tap. Your favorites feed collects everything you've bookmarked in one place, visible on your profile.
+  </Card>
+  <Card title="Social following" icon="users" href="/features/social">
+    Follow organizers and other users. A dedicated friends screen lets you search for users by name or username and manage who you follow.
+  </Card>
+  <Card title="Organizer dashboard" icon="chart-bar" href="/features/user-roles">
+    Empresarios get a personal stats view showing total likes across all their events, follower count, and their top-performing event.
+  </Card>
+</CardGroup>
+
+## Platforms
+
+LebriJaleo is available on two platforms that share the same FastAPI backend and Supabase data layer.
+
+<CardGroup cols={2}>
+  <Card title="Web app" icon="browser" href="/web/setup">
+    Built with Next.js 16 and React 19. Features a persistent sidebar, a right-hand filter panel, and a responsive layout that collapses to a mobile drawer on smaller screens.
+  </Card>
+  <Card title="Mobile app" icon="mobile" href="/mobile/setup">
+    Built with React Native 0.81 and Expo 54, using Expo Router for file-based navigation. Available for iOS and Android with haptic feedback and native image picking.
+  </Card>
+</CardGroup>
+
+## Event categories
+
+The platform recognises eight categories drawn directly from Lebrija's cultural calendar:
+
+- **Flamenco** — shows, workshops, and competitions
+- **Gastronomía** — food festivals, tastings, and markets
+- **Música** — concerts and live music across all genres
+- **Cultura** — cultural exhibitions, heritage events, and talks
+- **Teatro** — theatre and performing arts
+- **Deporte** — sporting events and competitions
+- **Arte** — visual art, installations, and craft fairs
+- **Ocio Nocturno** — nightlife and late-night entertainment
+
+## Where to go next
+
+<CardGroup cols={2}>
+  <Card title="Get started" icon="rocket" href="/quickstart">
+    Create your account, browse events, and save your first favorites in a few minutes.
+  </Card>
+  <Card title="Platform architecture" icon="sitemap" href="/architecture">
+    Understand how the Next.js frontend, FastAPI backend, and Supabase database fit together.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/overview">
+    Explore the full REST API used by both the web and mobile clients.
+  </Card>
+  <Card title="User roles in depth" icon="users" href="/features/user-roles">
+    Learn exactly what each role can do and how role promotion works.
+  </Card>
+</CardGroup>

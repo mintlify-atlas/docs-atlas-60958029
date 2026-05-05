@@ -1,0 +1,136 @@
+---
+title: "Setting up the LebriJaleo web app"
+description: "Install, configure, and run the LebriJaleo Next.js web app locally. Covers environment variables, dev server, and production build."
+keywords: ["setup", "nextjs", "install", "environment variables", "supabase", "development"]
+---
+
+The LebriJaleo web app is a Next.js 16 application styled with Tailwind CSS 4 and shadcn/ui, using Supabase SSR for authentication and server-side session management. This guide walks you through getting it running locally for the first time.
+
+## Prerequisites
+
+Before you begin, make sure you have the following installed:
+
+- **Node.js 18 or later** — required by Next.js 16
+- **npm** — comes bundled with Node.js
+
+You also need a running instance of the LebriJaleo FastAPI backend, and a Supabase project with an active Auth configuration.
+
+<Tip>
+If you haven't set up the backend yet, see the [backend deployment guide](/deployment/backend) before continuing here.
+</Tip>
+
+## Installation
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the monorepo and navigate into the web app directory.
+
+    ```bash
+    git clone <repository-url>
+    cd TFG/lebrijaleo
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    Install all Node.js dependencies using npm.
+
+    ```bash
+    npm install
+    ```
+
+    This installs the following key packages:
+
+    | Package | Version | Purpose |
+    |---|---|---|
+    | `next` | 16.2.0 | App framework and routing |
+    | `react` | 19.2.4 | UI rendering |
+    | `@supabase/ssr` | ^0.9.0 | Server-side Supabase auth |
+    | `@supabase/supabase-js` | ^2.100.1 | Supabase client |
+    | `tailwindcss` | ^4 | Utility-first styling |
+    | `shadcn` | ^4.1.2 | Component library |
+    | `lucide-react` | ^1.7.0 | Icon set |
+    | `date-fns` | ^4.1.0 | Date formatting and filtering |
+    | `radix-ui` | ^1.4.3 | Accessible UI primitives |
+  </Step>
+
+  <Step title="Configure environment variables">
+    Create a `.env.local` file in the `lebrijaleo/` directory with the following variables:
+
+    ```bash .env.local
+    NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+
+    NEXT_PUBLIC_API_URL=http://localhost:8000
+    ```
+
+    | Variable | Required | Default | Description |
+    |---|---|---|---|
+    | `NEXT_PUBLIC_SUPABASE_URL` | Yes | — | Your Supabase project URL |
+    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | — | Your Supabase anonymous public key |
+    | `NEXT_PUBLIC_API_URL` | No | `http://localhost:8000` | Base URL for the FastAPI backend |
+
+    <Note>
+    All three variables are prefixed with `NEXT_PUBLIC_` and are therefore exposed to the browser. Never put secret keys in these variables.
+    </Note>
+
+    You can find your `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in your Supabase project under **Settings → API**.
+  </Step>
+
+  <Step title="Start the development server">
+    Run the Next.js development server on port 3000.
+
+    ```bash
+    npm run dev
+    ```
+
+    Open [http://localhost:3000](http://localhost:3000) in your browser. You should see the LebriJaleo landing page.
+
+    <Warning>
+    The app fetches event data from `NEXT_PUBLIC_API_URL` on first load. If the FastAPI backend is not running, the cartelera (event browser) will fail to load events.
+    </Warning>
+  </Step>
+</Steps>
+
+## Production build
+
+To build and run a production-optimized version of the app:
+
+```bash
+npm run build && npm run start
+```
+
+`npm run build` compiles the Next.js application and outputs static and server-rendered assets. `npm run start` serves the compiled output on port 3000.
+
+<Tip>
+For deploying to a server or platform, see the [web deployment guide](/deployment/web).
+</Tip>
+
+## Project structure overview
+
+The source code lives in `src/` following the Next.js App Router convention:
+
+```
+lebrijaleo/
+├── src/
+│   ├── app/               # Pages and layouts (App Router)
+│   ├── components/        # Shared React components
+│   │   ├── auth/          # LoginGate, LoginForm, RegisterForm
+│   │   ├── events/        # EventCard, DateRangePicker
+│   │   └── layout/        # Navbar (sidebar)
+│   └── utils/
+│       └── supabase/      # Supabase client factory (client.js, server.js)
+├── public/                # Static assets (logo.png, etc.)
+├── package.json
+└── .env.local             # Environment variables (not committed)
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Pages and navigation" icon="map" href="/web/pages">
+    Understand all routes in the app and how the sidebar navigation works.
+  </Card>
+  <Card title="Authentication" icon="lock" href="/web/authentication">
+    Learn how Supabase Auth is wired up and how protected pages work.
+  </Card>
+</CardGroup>

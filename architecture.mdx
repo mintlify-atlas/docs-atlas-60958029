@@ -1,0 +1,231 @@
+---
+title: "LebriJaleo platform architecture and tech stack"
+description: "How LebriJaleo's Next.js web app and Expo mobile app connect to the FastAPI Python backend and Supabase database, auth, and storage services."
+keywords: ["architecture", "Next.js", "FastAPI", "Supabase", "React Native", "Expo", "tech stack"]
+---
+
+LebriJaleo is built as a three-tier platform. A Next.js web app and a React Native mobile app are the two client surfaces. Both talk exclusively to a FastAPI Python backend, which owns all database and storage access through Supabase. Neither client queries Supabase directly.
+
+## High-level overview
+
+```
+┌──────────────────────┐     ┌──────────────────────┐
+│   Next.js 16 Web App │     │ React Native/Expo App │
+│   (lebrijaleo/)      │     │ (lebrijaleo-mobile/)  │
+│                      │     │                       │
+│  NEXT_PUBLIC_API_URL │     │  EXPO_PUBLIC_API_URL   │
+└──────────┬───────────┘     └──────────┬────────────┘
+           │  HTTP + Bearer token        │
+           └──────────────┬─────────────┘
+                          ▼
+           ┌──────────────────────────┐
+           │   FastAPI Backend        │
+           │   (backend/main.py)      │
+           │                          │
+           │  - Auth token validation │
+           │  - Business logic        │
+           │  - Role enforcement      │
+           └──────────────┬───────────┘
+                          │  Supabase Python SDK
+                          ▼
+           ┌──────────────────────────┐
+           │   Supabase               │
+           │                          │
+           │  - PostgreSQL database   │
+           │  - Auth (JWT tokens)     │
+           │  - Storage (images)      │
+           └──────────────────────────┘
+```
+
+## Layers in detail
+
+### Web app — Next.js 16
+
+The web front end lives in `lebrijaleo/` and is built with Next.js 16 (App Router), React 19, and Tailwind CSS 4.
+
+| Dependency | Version | Purpose |
+|---|---|---|
+| `next` | 16.2.0 | Framework and App Router |
+| `react` | 19.2.4 | UI rendering |
+| `@supabase/supabase-js` | ^2.100.1 | Auth session management in the browser |
+| `@supabase/ssr` | ^0.9.0 | Server-side Supabase helpers for Next.js |
+| `tailwindcss` | ^4 | Utility-first styling |
+| `lucide-react` | ^1.7.0 | Icon set |
+| `date-fns` | ^4.1.0 | Date formatting and range filtering |
+| `radix-ui` | ^1.4.3 | Accessible UI primitives |
+
+The web app reads the API base URL from the `NEXT_PUBLIC_API_URL` environment variable, falling back to `http://localhost:8000` in development:
+
+```javascript web app — api call example
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+
+const response = await fetch(`${API_URL}/api/eventos`);
+```
+
+Authenticated requests attach the Supabase session JWT as a Bearer token:
+
+```javascript authenticated request
+const response = await fetch(`${API_URL}/api/perfil`, {
+  headers: {
+    Authorization: `Bearer ${session.access_token}`,
+  },
+});
+```
+
+### Mobile app — React Native + Expo
+
+The mobile front end lives in `lebrijaleo-mobile/` and targets iOS and Android.
+
+| Dependency | Version | Purpose |
+|---|---|---|
+| `expo` | ~54.0.33 | Build toolchain and native module bridge |
+| `expo-router` | ~6.0.23 | File-based navigation (App Router pattern) |
+| `react-native` | 0.81.5 | Core native UI runtime |
+| `@supabase/supabase-js` | ^2.105.1 | Auth session management on device |
+| `@react-navigation/bottom-tabs` | ^7.4.0 | Bottom tab bar navigation |
+| `expo-image-picker` | ~15.0.7 | Native camera roll and camera access |
+| `expo-haptics` | ~15.0.8 | Haptic feedback on interactions |
+| `react-native-calendars` | ^1.1314.0 | Calendar view for event browsing |
+| `react-native-reanimated` | ~4.1.1 | Smooth animations |
+| `date-fns` | ^4.1.0 | Date formatting (shared with web) |
+
+The mobile app reads the API URL from the `EXPO_PUBLIC_API_URL` environment variable, falling back to `http://localhost:8000` in development. Navigation is driven by Expo Router's file-based routing, mirroring the Next.js App Router convention.
+
+### FastAPI backend
+
+The backend lives in `backend/main.py` and is the single source of truth for all data mutations and access control.
+
+| Concern | Implementation |
+|---|---|
+| Framework | FastAPI 1.0.0 |
+| Data validation | Pydantic models |
+| Authentication | Supabase JWT validation via `supabase.auth.get_user(token)` |
+| Database access | Supabase Python SDK |
+| File storage | Supabase Storage (`eventos` bucket) |
+| CORS | Configured for `localhost:3000`, `localhost:19006`, `localhost:8081` |
+
+Every protected endpoint uses the `get_current_user` dependency, which extracts and validates the Bearer token passed from the client:
+
+```python token validation
+def get_current_user(authorization: str = Header(None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Token no proporcionado o formato inválido")
+
+    token = authorization.split(" ")[1]
+    user_response = supabase.auth.get_user(token)
+    return user_response.user
+```
+
+### Supabase
+
+Supabase provides three services that the backend consumes:
+
+| Service | Usage |
+|---|---|
+| **PostgreSQL** | Primary database — `usuarios`, `eventos`, `favoritos`, `amigos` tables |
+| **Auth** | User sign-up, sign-in, and JWT issuance and validation |
+| **Storage** | Image uploads for event posters (`carteles/`) and profile images (`perfiles/`) in the `eventos` bucket |
+
+The backend connects to Supabase using `SUPABASE_URL` and `SUPABASE_KEY` from the environment. It uses the service role key so it can validate user tokens and write to any table.
+
+## Data flow
+
+Here is the full request lifecycle for a typical authenticated action — toggling a favorite:
+
+<Steps>
+  <Step title="Client makes a request">
+    The web or mobile app sends an HTTP request to the FastAPI backend, including the Supabase session JWT in the `Authorization: Bearer <token>` header.
+  </Step>
+  <Step title="FastAPI validates the token">
+    The `get_current_user` dependency calls `supabase.auth.get_user(token)`. Supabase verifies the JWT signature and returns the user object. If the token is missing or expired, FastAPI returns HTTP 401.
+  </Step>
+  <Step title="Business logic runs">
+    FastAPI checks role permissions (e.g., confirming an Empresario owns the event they are editing), validates input data with Pydantic models, and performs the database operation via the Supabase SDK.
+  </Step>
+  <Step title="Supabase executes the query">
+    The Supabase SDK translates the call into a PostgreSQL query. For file uploads, the SDK writes the binary to the `eventos` Storage bucket and returns a public URL.
+  </Step>
+  <Step title="Response returns to the client">
+    FastAPI serialises the result as JSON and returns it. The client updates local state — for example, updating the heart icon and like count on the event card.
+  </Step>
+</Steps>
+
+## CORS configuration
+
+In development, the backend allows requests from the three local origins used by the web and mobile clients:
+
+```python CORS origins
+ALLOWED_ORIGINS = [
+    "http://localhost:3000",   # Next.js dev server
+    "http://127.0.0.1:3000",
+    "http://localhost:19006",  # Expo web
+    "http://127.0.0.1:19006",
+    "http://localhost:8081",   # Expo Metro bundler
+    "http://127.0.0.1:8081",
+]
+```
+
+For production deployments, update `ALLOWED_ORIGINS` to include your deployed web app URL before starting the backend.
+
+## Environment variables
+
+### Web app (`lebrijaleo/`)
+
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | Yes | Base URL of the FastAPI backend |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Your Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase anon/public key for client-side auth |
+
+### Mobile app (`lebrijaleo-mobile/`)
+
+| Variable | Required | Description |
+|---|---|---|
+| `EXPO_PUBLIC_API_URL` | Yes | Base URL of the FastAPI backend |
+| `EXPO_PUBLIC_SUPABASE_URL` | Yes | Your Supabase project URL |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase anon/public key |
+
+### Backend (`backend/`)
+
+| Variable | Required | Description |
+|---|---|---|
+| `SUPABASE_URL` | Yes | Your Supabase project URL |
+| `SUPABASE_KEY` | Yes | Supabase service role key (not the anon key) |
+
+<Warning>
+  The backend uses the **service role key**, which bypasses Row Level Security. Keep it secret and never expose it to the browser or mobile app. The web and mobile clients use the **anon key** only.
+</Warning>
+
+## Repository structure
+
+```
+TFG/
+├── backend/
+│   ├── main.py          # All FastAPI routes and Supabase logic
+│   └── .env             # SUPABASE_URL, SUPABASE_KEY
+├── lebrijaleo/
+│   ├── src/app/         # Next.js App Router pages
+│   ├── src/components/  # Shared UI components
+│   └── .env.local       # NEXT_PUBLIC_* variables
+└── lebrijaleo-mobile/
+    ├── app/             # Expo Router screens
+    ├── components/      # Shared RN components
+    └── .env             # EXPO_PUBLIC_API_URL, EXPO_PUBLIC_SUPABASE_* variables
+```
+
+## Where to go next
+
+<CardGroup cols={2}>
+  <Card title="Web app setup" icon="browser" href="/web/setup">
+    Install dependencies and run the Next.js app locally.
+  </Card>
+  <Card title="Mobile app setup" icon="mobile" href="/mobile/setup">
+    Set up the Expo development environment for iOS and Android.
+  </Card>
+  <Card title="Backend deployment" icon="server" href="/deployment/backend">
+    Deploy the FastAPI backend to production.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/overview">
+    Full reference for every endpoint in the LebriJaleo REST API.
+  </Card>
+</CardGroup>

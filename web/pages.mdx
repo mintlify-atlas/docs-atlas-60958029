@@ -1,0 +1,122 @@
+---
+title: "Web app pages and navigation structure"
+description: "All routes in the LebriJaleo Next.js web app, what each page does, role-based access rules, sidebar navigation items, and responsive layout breakpoints."
+keywords: ["pages", "routes", "navigation", "sidebar", "nextjs", "app router"]
+---
+
+The LebriJaleo web app uses the Next.js App Router. Every folder under `src/app/` maps directly to a URL. Pages are divided by access level — some are visible to all users, others require an authenticated session, and a few are restricted to specific roles such as Empresario (organizer) or Administrador (admin).
+
+## Page reference
+
+### Public pages
+
+These pages are accessible without an account.
+
+| Route | File | Description |
+|---|---|---|
+| `/` | `src/app/page.js` | Landing page. Shows a hero section, feature highlights, and links to the cartelera and sign-in. If you already have an active session, clicking any navigation link takes you directly into the app. |
+| `/login` | `src/app/login/` | Sign-in page. Renders the `LoginGate` component, which checks for an existing session and redirects to `/home` if one is found. |
+| `/register` | `src/app/register/` | Registration page. Collects full name, username, email, and password. After successful sign-up, redirects to `/login`. |
+
+### Authenticated pages
+
+These pages require a valid Supabase session. The `LoginGate` component protects them by redirecting unauthenticated visitors to `/login`.
+
+| Route | File | Description |
+|---|---|---|
+| `/home` | `src/app/home/page.js` | Cartelera — the main event browser. Displays event cards fetched from the API, with search by name or venue, category filters, and a date range picker. The right column (desktop) and a slide-in drawer (mobile) contain the filter panel. |
+| `/event/[id]` | `src/app/event/` | Event detail page. Shows full information for a single event by its ID. |
+| `/favorites` | `src/app/favorites/` | Lists all events the logged-in user has saved as favourites. |
+| `/profile` | `src/app/profile/` | The logged-in user's public profile page. |
+| `/profile/edit` | `src/app/profile/edit` | Edit your own profile information, avatar, and preferences. |
+| `/profile/[id]` | `src/app/profile/[id]` | Public profile view for any other user, accessible by their ID. |
+| `/social` | `src/app/social/` | Social discovery page. Browse and connect with other users. |
+
+### Empresario-only pages
+
+These pages are rendered conditionally in the sidebar and are only useful to users with the `Empresario` or `Administrador` role.
+
+| Route | File | Description |
+|---|---|---|
+| `/createEvent` | `src/app/createEvent/` | Create a new event. The form collects event details and publishes them via the API. |
+| `/myEvents` | `src/app/myEvents/` | Lists all events published by the logged-in organizer. |
+
+### Admin-only pages
+
+| Route | File | Description |
+|---|---|---|
+| `/myOrganizers` | `src/app/myOrganizers/` | Manage organizer accounts. Only visible and accessible to users with the `Administrador` role. |
+
+<Note>
+Role-based visibility in the sidebar is controlled by the `role` field returned from `GET /api/perfil`. The Navbar component compares this value against the string `'Empresario'` and `'Administrador'` to decide which links to render.
+</Note>
+
+## Sidebar navigation
+
+The `Navbar` component (`src/components/layout/Navbar.js`) renders as a fixed left-side panel, 80 px wide, containing icon-only links with tooltip labels on hover. It is present on all post-login pages.
+
+On load, the Navbar fetches the current user's profile from the FastAPI backend using the Supabase session token:
+
+```javascript
+const response = await fetch(`${API_URL}/api/perfil`, {
+  headers: { 'Authorization': `Bearer ${session.access_token}` }
+});
+```
+
+The response provides the user's avatar URL, display name, and role. These determine which navigation items appear.
+
+### Navigation items
+
+| Icon | Label | Route | Visibility |
+|---|---|---|---|
+| Dashboard | Cartelera | `/home` | All users |
+| Favorite | Favoritos | `/favorites` | All users |
+| Group | Social | `/social` | All users |
+| Groups | Organizadores | `/myOrganizers` | Admin only |
+| AddCircle | Publicar | `/createEvent` | Empresario + Admin |
+| CalendarMonth | Mis Eventos | `/myEvents` | Empresario + Admin |
+| Settings | Ajustes | `/profile/edit` | All users |
+| Avatar | — | `/profile` | All users |
+
+The active route is highlighted with a `lemon-icing` background. A small vertical accent bar on the left edge of the icon further indicates the current page.
+
+## Responsive layout
+
+The app uses a three-column layout on wide screens, collapsing for smaller viewports.
+
+<Tabs>
+  <Tab title="Desktop (xl and above)">
+    - **Left column**: Sidebar navigation (80 px, fixed)
+    - **Center column**: Main content area with event grid (flexible)
+    - **Right column**: Filter panel — date range picker and active filters (320 px, fixed)
+  </Tab>
+  <Tab title="Tablet (md to xl)">
+    - **Left column**: Sidebar navigation (80 px, fixed)
+    - **Center column**: Main content, full width
+    - The right-side filter panel is hidden. A floating button in the header opens it as a slide-in drawer from the right edge.
+  </Tab>
+  <Tab title="Mobile (below md)">
+    - The sidebar is hidden off-screen and toggled with a hamburger button fixed in the top-left corner. An overlay dims the background when the menu is open.
+    - A full-width search bar appears below the header.
+    - The filter drawer is triggered by a dashboard icon in the header toolbar.
+  </Tab>
+</Tabs>
+
+### Filter categories
+
+The `/home` page supports filtering by the following built-in categories:
+
+`Flamenco` · `Gastronomía` · `Música` · `Cultura` · `Teatro` · `Deporte` · `Arte` · `Ocio Nocturno`
+
+Multiple categories can be active at once. The header shows a count badge when filters are applied. A "Limpiar" button in both the desktop panel and the mobile drawer clears all active category filters.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="lock" href="/web/authentication">
+    How login, registration, and session protection work in the web app.
+  </Card>
+  <Card title="Events feature" icon="calendar" href="/features/events">
+    Understand the event model and how events flow through the platform.
+  </Card>
+</CardGroup>

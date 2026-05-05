@@ -1,0 +1,220 @@
+---
+title: "Profile API — get and update user profiles"
+description: "Reference for LebriJaleo profile endpoints: read and update your own profile, view any public profile, and upload images to Supabase Storage."
+keywords: ["LebriJaleo", "profile", "perfil", "avatar", "upload", "API", "user"]
+---
+
+The Profile API lets authenticated users read and update their own profile, and lets anyone look up a public profile by user ID. The upload endpoint provides a general-purpose image uploader backed by Supabase Storage.
+
+---
+
+## GET /api/perfil
+
+Returns the profile of the currently authenticated user. Requires authentication.
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the authenticated user.
+</ParamField>
+
+```bash
+curl http://localhost:8000/api/perfil \
+  -H "Authorization: Bearer <token>"
+```
+
+### Response
+
+Returns the profile object directly (no envelope).
+
+<ResponseField name="nombre" type="string">
+  User's display name.
+</ResponseField>
+
+<ResponseField name="username" type="string">
+  Unique username handle.
+</ResponseField>
+
+<ResponseField name="biografia" type="string">
+  Short biography text.
+</ResponseField>
+
+<ResponseField name="ubicacion" type="string">
+  Location string, e.g. `"Lebrija, Sevilla"`.
+</ResponseField>
+
+<ResponseField name="avatar_url" type="string | null">
+  Public URL of the user's avatar image.
+</ResponseField>
+
+<ResponseField name="banner_url" type="string | null">
+  Public URL of the user's profile banner image.
+</ResponseField>
+
+<ResponseField name="rol" type="string">
+  User role: `"Cliente"`, `"Empresario"`, or `"Administrador"`.
+</ResponseField>
+
+---
+
+## PUT /api/perfil
+
+Updates the authenticated user's profile fields. Requires authentication.
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the authenticated user.
+</ParamField>
+
+### Request body (JSON)
+
+<ParamField path="nombre" type="string" required>
+  User's display name.
+</ParamField>
+
+<ParamField path="username" type="string" required>
+  Unique username handle.
+</ParamField>
+
+<ParamField path="biografia" type="string" required>
+  Short biography text.
+</ParamField>
+
+<ParamField path="ubicacion" type="string" required>
+  Location string.
+</ParamField>
+
+<ParamField path="avatar_url" type="string">
+  Public URL of the avatar image. Pass `null` to clear.
+</ParamField>
+
+<ParamField path="banner_url" type="string">
+  Public URL of the profile banner image. Pass `null` to clear.
+</ParamField>
+
+```bash
+curl -X PUT http://localhost:8000/api/perfil \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre": "María García",
+    "username": "mariagarcia",
+    "biografia": "Amante de la cultura lebrijana",
+    "ubicacion": "Lebrija, Sevilla",
+    "avatar_url": "https://example.com/storage/v1/object/public/eventos/perfiles/uuid/avatar.jpg",
+    "banner_url": null
+  }'
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  `"Perfil actualizado con éxito"`
+</ResponseField>
+
+<ResponseField name="data" type="object | null">
+  The updated user record as returned by Supabase, or `null` if Supabase did not return data.
+</ResponseField>
+
+---
+
+## GET /api/perfil/\{user_id\}
+
+Returns the public profile of any user by their UUID. No authentication required.
+
+<ParamField path="user_id" type="string" required>
+  UUID of the user whose profile to retrieve.
+</ParamField>
+
+```bash
+curl http://localhost:8000/api/perfil/3f2e1a00-dead-beef-cafe-000000000001
+```
+
+### Response
+
+<ResponseField name="perfil" type="object">
+  <Expandable title="perfil properties">
+    <ResponseField name="id_usuario" type="string">
+      User's UUID.
+    </ResponseField>
+    <ResponseField name="nombre" type="string">
+      Display name.
+    </ResponseField>
+    <ResponseField name="username" type="string">
+      Username handle.
+    </ResponseField>
+    <ResponseField name="biografia" type="string">
+      Short biography.
+    </ResponseField>
+    <ResponseField name="ubicacion" type="string">
+      Location string.
+    </ResponseField>
+    <ResponseField name="avatar_url" type="string | null">
+      Public URL of the avatar image.
+    </ResponseField>
+    <ResponseField name="banner_url" type="string | null">
+      Public URL of the profile banner.
+    </ResponseField>
+    <ResponseField name="rol" type="string">
+      User role: `"Cliente"`, `"Empresario"`, or `"Administrador"`.
+    </ResponseField>
+    <ResponseField name="creado_por" type="string | null">
+      UUID of the admin who created this user's organizer account, if applicable.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="eventos" type="array">
+  If the user has the `Empresario` role, this array contains their published events ordered by date descending, each with a `likes` count. Empty array for non-organizers.
+</ResponseField>
+
+<ResponseField name="favoritos" type="array">
+  If the user has the `Cliente` role, this array contains the events they have favorited, each with a `likes` count. Empty array for organizers and admins.
+</ResponseField>
+
+<Note>
+  Only one of `eventos` or `favoritos` will contain data for a given user, depending on their role.
+</Note>
+
+---
+
+## POST /api/upload
+
+Uploads an image file to Supabase Storage and returns the public URL. Requires authentication. The uploaded file is stored in the `eventos` bucket under the path `perfiles/{user_id}/{uuid}.{ext}`.
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the authenticated user.
+</ParamField>
+
+### Form fields (multipart/form-data)
+
+<ParamField path="file" type="file" required>
+  Image file to upload. Allowed extensions: `jpg`, `jpeg`, `png`, `gif`, `webp`.
+</ParamField>
+
+<Warning>
+  Files with extensions outside `jpg`, `jpeg`, `png`, `gif`, `webp` are rejected with `400 Bad request`.
+</Warning>
+
+```bash
+curl -X POST http://localhost:8000/api/upload \
+  -H "Authorization: Bearer <token>" \
+  -F "file=@/path/to/avatar.jpg"
+```
+
+### Response
+
+<ResponseField name="url" type="string">
+  Public URL of the uploaded file in Supabase Storage.
+</ResponseField>
+
+<ResponseField name="file_url" type="string">
+  Identical to `url`. Provided for client compatibility.
+</ResponseField>
+
+<Tip>
+  Use the returned URL directly as the value for `avatar_url` or `banner_url` when calling `PUT /api/perfil`.
+</Tip>

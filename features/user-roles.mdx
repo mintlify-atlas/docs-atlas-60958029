@@ -1,0 +1,145 @@
+---
+title: 'User roles and permissions in LebriJaleo'
+description: "The three LebriJaleo roles — Cliente, Empresario, and Administrador — their permissions, and how admins assign and revoke the organizer role."
+keywords: ['roles', 'permissions', 'empresario', 'administrador', 'cliente', 'organizer']
+---
+
+LebriJaleo uses three roles to control what each user can see and do. Every new account starts as a **Cliente**. An Administrator can promote a Cliente to **Empresario** to let them publish events. A separate, pre-configured **Administrador** account manages the platform and its organizers.
+
+## Role overview
+
+<CardGroup cols={2}>
+  <Card title="Cliente" icon="user">
+    The default role for every new account. Clientes can browse the cartelera, save favorites, and follow other users.
+  </Card>
+  <Card title="Empresario" icon="store">
+    Organizers who create and manage events. Empresarios have all Cliente capabilities plus tools to publish, edit, and delete their own events and view their organizer statistics.
+  </Card>
+  <Card title="Administrador" icon="shield">
+    Platform administrators. Administrators have all Empresario capabilities plus the ability to assign or revoke the Empresario role and access the admin panel.
+  </Card>
+  <Card title="Role promotion" icon="arrow-up">
+    Promotion from Cliente to Empresario is always performed by an Administrator. There is no self-service upgrade path.
+  </Card>
+</CardGroup>
+
+## What each role can do
+
+| Capability | Cliente | Empresario | Administrador |
+|---|:---:|:---:|:---:|
+| Browse events (cartelera) | ✓ | ✓ | ✓ |
+| Save favorites | ✓ | ✓ | ✓ |
+| Follow users | ✓ | ✓ | ✓ |
+| Edit own profile | ✓ | ✓ | ✓ |
+| Create events | — | ✓ | ✓ |
+| Edit own events | — | ✓ | ✓ |
+| Delete own events | — | ✓ | ✓ |
+| View organizer statistics | — | ✓ (own) | ✓ (own organizers) |
+| Assign Empresario role | — | — | ✓ |
+| Revoke Empresario role | — | — | ✓ |
+| View admin panel | — | — | ✓ |
+| Manage organizers list | — | — | ✓ |
+
+<Note>
+An Administrador can also edit and delete events belonging to Empresarios they created. This is enforced through the `creado_por` field — the backend checks that the requesting user is either the event's `id_empresario` or the admin stored in `creado_por`.
+</Note>
+
+## Becoming an Empresario
+
+There is no self-registration path for the Empresario role. To request organizer access:
+
+1. Create a standard account (Cliente) on LebriJaleo.
+2. Send a request email to the platform Administrator using the "¿Eres organizador?" prompt on the home page. Include your username and the type of events you plan to publish.
+3. The Administrator will find your account using the user search feature and assign you the Empresario role.
+
+Once promoted, your account gains access to the event creation form, your events dashboard (**Mis Eventos**), and the organizer statistics page.
+
+## Role assignment (Administrators)
+
+Administrators assign the Empresario role through the admin panel or directly via the API.
+
+<Steps>
+  <Step title="Find the target user">
+    Use the user search endpoint to locate the Cliente account by name or username:
+
+    ```http
+    GET /api/usuarios/buscar?q=nombre_del_usuario
+    Authorization: Bearer <admin_token>
+    ```
+
+    The response includes `id_usuario`, `nombre`, `username`, and `rol` for each match (up to 20 results).
+  </Step>
+  <Step title="Assign the Empresario role">
+    Call the role assignment endpoint with the target user's ID:
+
+    ```http
+    PUT /api/admin/asignar-rol/{user_id}
+    Authorization: Bearer <admin_token>
+    ```
+
+    The backend verifies that:
+    - The requesting user is an Administrador.
+    - The target user exists and currently has the role `Cliente`.
+
+    On success, the target user's `rol` is updated to `Empresario` and `creado_por` is set to the Administrator's `id_usuario`.
+  </Step>
+  <Step title="Verify the assignment">
+    The response confirms the promotion:
+
+    ```json
+    {
+      "mensaje": "Ana García ahora es Empresario",
+      "data": [{ ... }]
+    }
+    ```
+
+    The Empresario can now log in and start creating events.
+  </Step>
+</Steps>
+
+## Role revocation (Administrators)
+
+An Administrator can demote an Empresario back to Cliente at any time. This action also cancels all of that Empresario's active events.
+
+```http
+DELETE /api/empresarios/{user_id}
+Authorization: Bearer <admin_token>
+```
+
+<Warning>
+Revoking an Empresario's role immediately sets all their `Activo` events to `Cancelado`. This cannot be undone through the UI. Make sure the organizer is aware before proceeding.
+</Warning>
+
+What happens on revocation:
+
+1. The backend confirms that the requesting user is an Administrator.
+2. It confirms that the target Empresario was created by that same Administrator (via the `creado_por` field). An Administrator cannot revoke roles for organizers created by a different Administrator.
+3. All events where `id_empresario = user_id` and `estado = Activo` are updated to `estado = Cancelado`.
+4. The user's `rol` is set to `Cliente` and `creado_por` is cleared (`null`).
+
+## The `creado_por` field
+
+Every Empresario account carries a `creado_por` field that stores the `id_usuario` of the Administrator who granted the role. This field is used in three places:
+
+- **Event editing and deletion** — An Administrator can only edit or delete events belonging to Empresarios they created.
+- **Organizer statistics** — An Administrator can only view statistics for Empresarios they created.
+- **Role revocation** — An Administrator can only revoke roles for Empresarios they created.
+
+This scoping means each Administrator is responsible only for the organizers they have promoted, keeping platform management cleanly partitioned.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Admin API reference" icon="lock" href="/api/admin">
+    Endpoint details for role assignment, revocation, and the organizers list.
+  </Card>
+  <Card title="Event discovery and browsing" icon="calendar" href="/features/events">
+    What Empresarios can create and how events appear on the cartelera.
+  </Card>
+  <Card title="Social features" icon="users" href="/features/social">
+    How followers and organizer statistics interact with the role system.
+  </Card>
+  <Card title="Profile API reference" icon="user" href="/api/profile">
+    Public profile endpoint that returns different data based on a user's role.
+  </Card>
+</CardGroup>

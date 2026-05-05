@@ -1,0 +1,186 @@
+---
+title: "Deploying the LebriJaleo FastAPI backend"
+description: "Configure environment variables, run the LebriJaleo FastAPI backend locally with uvicorn, and deploy it to production on Railway, Render, or Fly.io."
+keywords: ["fastapi", "deployment", "supabase", "uvicorn", "backend", "railway", "render", "fly.io"]
+---
+
+The LebriJaleo backend is a FastAPI application that connects to a Supabase project for data storage and authentication. This page covers everything you need to run it locally and deploy it to a production host.
+
+## Prerequisites
+
+- Python 3.11 or later
+- A [Supabase](https://supabase.com) project with the required tables (see below)
+- `pip` or a virtual environment manager such as `uv` or `poetry`
+
+## Supabase setup
+
+The backend expects the following tables to exist in your Supabase project:
+
+| Table | Purpose |
+|---|---|
+| `usuarios` | User profiles and roles |
+| `eventos` | Cultural events |
+| `favoritos` | User-event favourites |
+| `amigos` | Social follow relationships |
+
+The backend validates every authenticated request by calling `supabase.auth.get_user(token)`, which verifies the Supabase JWT issued at sign-in. Your `SUPABASE_URL` and `SUPABASE_KEY` must therefore belong to the **same Supabase project** that issues tokens to the web and mobile clients.
+
+<Note>
+Use the **service role key** only if your backend needs to bypass Row Level Security. For most operations the **anon key** is sufficient. Never expose the service role key to client-side code.
+</Note>
+
+## Environment variables
+
+Create a `.env` file in the `backend/` directory before running the server. The application will raise an exception on startup if either variable is missing.
+
+```bash .env
+SUPABASE_URL=https://<your-project-ref>.supabase.co
+SUPABASE_KEY=<your-supabase-anon-or-service-role-key>
+```
+
+## Running locally
+
+<Steps>
+  <Step title="Install dependencies">
+    From the `backend/` directory, install the Python dependencies:
+
+    <CodeGroup>
+
+    ```bash pip
+    pip install -r requirements.txt
+    ```
+
+    ```bash uv
+    uv pip install -r requirements.txt
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Create the .env file">
+    Add your `SUPABASE_URL` and `SUPABASE_KEY` to a `.env` file as shown above.
+  </Step>
+
+  <Step title="Start the development server">
+    ```bash
+    uvicorn main:app --reload
+    ```
+
+    The API will be available at `http://localhost:8000`. The interactive docs are at `http://localhost:8000/docs`.
+  </Step>
+</Steps>
+
+## CORS configuration
+
+The `ALLOWED_ORIGINS` list in `main.py` controls which origins the backend accepts cross-origin requests from. The default development values are:
+
+```python main.py
+ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:19006",
+    "http://127.0.0.1:19006",
+    "http://localhost:8081",
+    "http://127.0.0.1:8081",
+]
+```
+
+These cover the Next.js dev server (port 3000) and the Expo dev client (ports 19006 and 8081).
+
+<Warning>
+Before deploying to production, update `ALLOWED_ORIGINS` in `main.py` to include your production web domain and remove the localhost entries. Leaving localhost origins in production is a security risk.
+</Warning>
+
+Example for a production deployment:
+
+```python main.py
+ALLOWED_ORIGINS = [
+    "https://your-web-app.vercel.app",
+    "https://www.yourproductiondomain.com",
+]
+```
+
+## Deploying to production
+
+The backend is a standard ASGI app served by Uvicorn. Any platform that supports Python and ASGI works. Below are quickstart notes for three common options.
+
+<Tabs>
+  <Tab title="Railway">
+    <Steps>
+      <Step title="Create a new Railway project">
+        Connect your GitHub repository and select the `backend/` directory as the root.
+      </Step>
+      <Step title="Set environment variables">
+        In the Railway dashboard, add `SUPABASE_URL` and `SUPABASE_KEY` as environment variables.
+      </Step>
+      <Step title="Set the start command">
+        Configure the start command:
+
+        ```bash
+        uvicorn main:app --host 0.0.0.0 --port $PORT
+        ```
+      </Step>
+      <Step title="Deploy">
+        Railway will build and deploy automatically on each push to your configured branch.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Render">
+    <Steps>
+      <Step title="Create a new Web Service">
+        Connect your GitHub repository. Set the root directory to `backend/` and the runtime to Python.
+      </Step>
+      <Step title="Configure build and start commands">
+        ```bash
+        # Build command
+        pip install -r requirements.txt
+
+        # Start command
+        uvicorn main:app --host 0.0.0.0 --port $PORT
+        ```
+      </Step>
+      <Step title="Add environment variables">
+        Add `SUPABASE_URL` and `SUPABASE_KEY` in the Render environment variables panel.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Fly.io">
+    <Steps>
+      <Step title="Install the Fly CLI and log in">
+        ```bash
+        brew install flyctl
+        fly auth login
+        ```
+      </Step>
+      <Step title="Initialise the app">
+        From the `backend/` directory:
+
+        ```bash
+        fly launch
+        ```
+      </Step>
+      <Step title="Set secrets">
+        ```bash
+        fly secrets set SUPABASE_URL=https://<ref>.supabase.co
+        fly secrets set SUPABASE_KEY=<your-key>
+        ```
+      </Step>
+      <Step title="Deploy">
+        ```bash
+        fly deploy
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+<Tip>
+Once your backend is deployed, copy its public URL and use it as the value for `NEXT_PUBLIC_API_URL` in the web app and `EXPO_PUBLIC_API_URL` in the mobile app.
+</Tip>
+
+## Related pages
+
+- [Deploying the web app](/deployment/web)
+- [Building and publishing the mobile app](/deployment/mobile)
+- [API overview](/api/overview)
+- [API authentication](/api/authentication)

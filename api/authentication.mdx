@@ -1,0 +1,168 @@
+---
+title: "Authenticating requests to the LebriJaleo API"
+description: "Learn how to obtain a Supabase JWT, pass it as a Bearer token, handle 401 and 403 errors, and identify public vs protected endpoints."
+keywords: ["LebriJaleo", "authentication", "JWT", "Bearer token", "Supabase", "authorization"]
+---
+
+Most LebriJaleo API endpoints require the caller to be authenticated. Authentication uses Supabase JWTs passed as a Bearer token in the `Authorization` request header. This page explains how to obtain a token, attach it to requests, and understand the errors returned when authentication fails.
+
+## How authentication works
+
+When you sign in through the Supabase client, you receive a session object that contains an `access_token`. That token is a signed JWT issued by your Supabase project. Every protected endpoint on the LebriJaleo API validates that token by calling `supabase.auth.get_user(token)`. If the token is valid and unexpired, the request proceeds; otherwise the API returns a `401` error.
+
+## Obtaining a token
+
+Sign in using the Supabase JavaScript client:
+
+```typescript
+import { createClient } from '@supabase/supabase-js'
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+)
+
+const { data, error } = await supabase.auth.signInWithPassword({
+  email: 'user@example.com',
+  password: 'password',
+})
+
+const token = data.session?.access_token
+```
+
+The `access_token` value is what you pass to the API. Tokens expire — use `data.session?.refresh_token` or listen to `onAuthStateChange` to keep your token current.
+
+## Passing the token
+
+Include the token in every protected request using the `Authorization` header:
+
+```
+Authorization: Bearer <your_token>
+```
+
+<Warning>
+The token must begin with `Bearer ` (with a space). The API checks for this prefix and returns `401` if the header is absent or the format is wrong.
+</Warning>
+
+## Request examples
+
+<CodeGroup>
+
+```bash cURL
+curl -X GET http://localhost:8000/api/perfil \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+```typescript fetch (TypeScript)
+const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/perfil`, {
+  method: 'GET',
+  headers: {
+    'Authorization': `Bearer ${session.access_token}`,
+    'Content-Type': 'application/json',
+  },
+})
+
+const profile = await response.json()
+```
+
+</CodeGroup>
+
+### Sending a request with a body
+
+```typescript
+const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/perfil`, {
+  method: 'PUT',
+  headers: {
+    'Authorization': `Bearer ${session.access_token}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    nombre: 'Ana García',
+    username: 'anagarcia',
+    biografia: 'Amante de la cultura de Lebrija.',
+    ubicacion: 'Lebrija, Sevilla',
+  }),
+})
+```
+
+## Token validation
+
+The API validates tokens on every protected request:
+
+<ParamField header="Authorization" type="string" required>
+  Bearer token in the format `Bearer <supabase_access_token>`. The token must be a valid JWT issued by the Supabase project configured on the backend.
+</ParamField>
+
+The backend calls `supabase.auth.get_user(token)` to verify the token. This means:
+
+- The token must be issued by the **same Supabase project** the backend is connected to.
+- Tokens from a different project will be rejected.
+- Expired tokens will be rejected.
+
+## Error reference
+
+### 401 — Token not provided or wrong format
+
+Returned when the `Authorization` header is missing or does not start with `Bearer `.
+
+```json
+{
+  "detail": "Token no proporcionado o formato inválido"
+}
+```
+
+Ensure the header is present and follows the `Bearer <token>` format exactly.
+
+### 401 — Token expired or invalid
+
+Returned when `supabase.auth.get_user` rejects the token — for example, when the JWT has expired or was issued for a different project.
+
+```json
+{
+  "detail": "Token expirado o inválido"
+}
+```
+
+Refresh the token using `supabase.auth.refreshSession()` or re-authenticate the user.
+
+### 403 — Permission denied
+
+Returned when the token is valid but the authenticated user does not have the required role or ownership to perform the action. For example, attempting to delete another organizer's event or accessing admin-only endpoints without the `Administrador` role.
+
+```json
+{
+  "detail": "No tienes permisos para eliminar este evento"
+}
+```
+
+<Info>
+Role-based access control uses three roles: `Cliente`, `Empresario`, and `Administrador`. See the [user roles guide](/features/user-roles) for a full breakdown of what each role can do.
+</Info>
+
+## Public endpoints
+
+The following endpoints do not require authentication. They can be called without an `Authorization` header:
+
+| Method | Path | Notes |
+|--------|------|-------|
+| `GET` | `/api/eventos` | Full public event listing |
+| `GET` | `/api/eventos/{id}` | Single event details |
+| `GET` | `/api/perfil/{user_id}` | Any user's public profile |
+| `GET` | `/api/amigos/{user_id}/estado` | Follow count; personal follow status only included if token is provided |
+| `GET` | `/api/eventos/{id}/favoritos` | Favorite count; `is_favorite` is only accurate when a valid token is provided |
+
+<Note>
+`GET /api/eventos/{id}/favoritos` and `GET /api/amigos/{user_id}/estado` accept an optional `Authorization` header. When a valid token is present, the response includes whether the authenticated user has favorited the event or follows the user. Without a token, `is_favorite` and `es_amigo` default to `false`.
+</Note>
+
+## Protected endpoints
+
+All other endpoints require a valid Bearer token. Attempting to call them without one returns `401`. The table below lists protected endpoints by group:
+
+| Group | Protected endpoints |
+|-------|-------------------|
+| Events | `POST /api/eventos`, `PUT /api/eventos/{id}`, `DELETE /api/eventos/{id}`, `POST /api/eventos/{id}/favoritos`, `GET /api/mis-eventos` |
+| Profile | `GET /api/perfil`, `PUT /api/perfil`, `POST /api/upload` |
+| Favorites | `GET /api/mis-favoritos` |
+| Social | `POST /api/amigos/{user_id}`, `GET /api/mis-amigos`, `GET /api/usuarios/buscar` |
+| Admin | `GET /api/empresarios`, `DELETE /api/empresarios/{user_id}`, `PUT /api/admin/asignar-rol/{user_id}`, `GET /api/estadisticas-organizador/{user_id}` |

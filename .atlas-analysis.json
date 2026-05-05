@@ -1,0 +1,84 @@
+{
+  "projectType": "saas",
+  "projectName": "LebriJaleo",
+  "projectDescription": "A full-stack platform for discovering, managing, and sharing cultural events in Lebrija, Spain — with web, mobile, and API components.",
+  "theme": "almond",
+  "primaryColor": "#f2e0ba",
+  "lightColor": "#7c746c",
+  "darkColor": "#252a37",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "architecture"]
+          },
+          {
+            "group": "Core Features",
+            "pages": ["features/events", "features/user-roles", "features/favorites", "features/social"]
+          },
+          {
+            "group": "Web App",
+            "pages": ["web/setup", "web/pages", "web/authentication"]
+          },
+          {
+            "group": "Mobile App",
+            "pages": ["mobile/setup", "mobile/navigation", "mobile/authentication"]
+          },
+          {
+            "group": "Deployment",
+            "pages": ["deployment/backend", "deployment/web", "deployment/mobile"]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": ["api/overview", "api/authentication"]
+          },
+          {
+            "group": "Endpoints",
+            "pages": ["api/events", "api/profile", "api/favorites", "api/social", "api/admin"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Cultural event discovery and filtering by category, date, and location",
+    "Role-based user system: Cliente, Empresario (organizer), and Administrador",
+    "Event creation and management with image upload to Supabase Storage",
+    "Favorites system to save and track events",
+    "Social/friends feature to follow other users",
+    "Organizer statistics dashboard (likes, followers, top events)",
+    "Cross-platform: Next.js web app + React Native/Expo mobile app",
+    "FastAPI Python backend with Supabase (auth + database + storage)"
+  ],
+  "publicApiSurface": [
+    "GET /api/eventos — List all public events",
+    "GET /api/eventos/{evento_id} — Get event details with organizer info",
+    "POST /api/eventos — Create a new event (multipart/form-data, Empresario only)",
+    "PUT /api/eventos/{evento_id} — Update an event",
+    "DELETE /api/eventos/{evento_id} — Delete an event",
+    "GET /api/eventos/{evento_id}/favoritos — Get favorites count and status",
+    "POST /api/eventos/{evento_id}/favoritos — Toggle favorite on an event",
+    "GET /api/perfil — Get authenticated user profile",
+    "PUT /api/perfil — Update authenticated user profile",
+    "GET /api/perfil/{user_id} — Get public profile of any user",
+    "POST /api/upload — Upload image to Supabase Storage",
+    "GET /api/mis-eventos — Get events created by the authenticated user",
+    "GET /api/mis-favoritos — Get events favorited by the authenticated user",
+    "GET /api/mis-amigos — Get friends list of the authenticated user",
+    "POST /api/amigos/{user_id} — Toggle follow/unfollow a user",
+    "GET /api/amigos/{user_id}/estado — Get follow status and follower count",
+    "GET /api/usuarios/buscar — Search users by name or username",
+    "GET /api/empresarios — List organizers created by the admin (Admin only)",
+    "DELETE /api/empresarios/{user_id} — Revoke organizer role (Admin only)",
+    "PUT /api/admin/asignar-rol/{user_id} — Assign organizer role to a user (Admin only)",
+    "GET /api/estadisticas-organizador/{user_id} — Get organizer statistics"
+  ]
+}

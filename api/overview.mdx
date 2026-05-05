@@ -1,0 +1,155 @@
+---
+title: "LebriJaleo API overview and base URL"
+description: "LebriJaleo REST API base URL, interactive Swagger UI and ReDoc links, full endpoint index grouped by resource, response envelope, and error codes."
+keywords: ["LebriJaleo", "API", "REST", "FastAPI", "endpoints", "base URL"]
+---
+
+The LebriJaleo API is a JSON REST API built with FastAPI. It powers both the Next.js web app and the Expo mobile app. All resources are served from a single base URL, and interactive documentation is available out of the box through Swagger UI and ReDoc.
+
+## Base URL
+
+```
+http://localhost:8000
+```
+
+The base URL is configurable via environment variable:
+
+- Web (Next.js): `NEXT_PUBLIC_API_URL`
+- Mobile (Expo): `EXPO_PUBLIC_API_URL`
+
+Set these to the deployed API address in production.
+
+## Interactive docs
+
+FastAPI generates OpenAPI documentation automatically. Two UIs are available at the running server:
+
+| Interface | Path | Description |
+|-----------|------|-------------|
+| Swagger UI | `/docs` | Explore and execute requests in-browser |
+| ReDoc | `/redoc` | Read-only, structured reference |
+
+<Note>
+The interactive docs reflect the live API. You can authenticate requests in Swagger UI by clicking **Authorize** and entering your Bearer token.
+</Note>
+
+## Endpoint groups
+
+<CardGroup cols={2}>
+  <Card title="Events" icon="calendar" href="/api/events">
+    List, create, update, delete, and favorite events. Includes public browsing and organizer-scoped management.
+  </Card>
+  <Card title="Profile" icon="user" href="/api/profile">
+    Read and update the authenticated user's profile, view any public profile, and upload images.
+  </Card>
+  <Card title="Favorites" icon="heart" href="/api/favorites">
+    Retrieve all events the authenticated user has saved as favorites.
+  </Card>
+  <Card title="Social" icon="users" href="/api/social">
+    Follow and unfollow users, check follow status, list followed users, and search the directory.
+  </Card>
+  <Card title="Admin" icon="shield" href="/api/admin">
+    Manage organizer accounts, assign and revoke roles, and view organizer statistics.
+  </Card>
+  <Card title="Authentication" icon="key" href="/api/authentication">
+    How to obtain a Supabase JWT and pass it to protected endpoints.
+  </Card>
+</CardGroup>
+
+## Full endpoint reference
+
+### Events
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/api/eventos` | Public | List all published events |
+| `GET` | `/api/eventos/{id}` | Public | Get a single event by ID |
+| `POST` | `/api/eventos` | Required | Create a new event (organizers) |
+| `PUT` | `/api/eventos/{id}` | Required | Update an existing event |
+| `DELETE` | `/api/eventos/{id}` | Required | Delete an event |
+| `GET` | `/api/eventos/{id}/favoritos` | Optional | Get favorite count (personal status if token provided) |
+| `POST` | `/api/eventos/{id}/favoritos` | Required | Toggle favorite on/off |
+| `GET` | `/api/mis-eventos` | Required | List events created by the authenticated organizer |
+
+### Profile
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/api/perfil` | Required | Get the authenticated user's profile |
+| `PUT` | `/api/perfil` | Required | Update the authenticated user's profile |
+| `GET` | `/api/perfil/{user_id}` | Public | Get any user's public profile |
+| `POST` | `/api/upload` | Required | Upload an image file, returns public URL |
+
+### Favorites
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/api/mis-favoritos` | Required | List all events favorited by the authenticated user |
+
+### Social
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `/api/amigos/{user_id}` | Required | Follow or unfollow a user (toggle) |
+| `GET` | `/api/amigos/{user_id}/estado` | Optional | Check follow status and follower count |
+| `GET` | `/api/mis-amigos` | Required | List all users the authenticated user follows |
+| `GET` | `/api/usuarios/buscar` | Required | Search users by name or username (`?q=`) |
+
+### Admin
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/api/empresarios` | Required (Admin) | List organizer accounts created by the authenticated admin |
+| `DELETE` | `/api/empresarios/{user_id}` | Required (Admin) | Revoke organizer role, cancel their active events |
+| `PUT` | `/api/admin/asignar-rol/{user_id}` | Required (Admin) | Promote a client user to organizer |
+| `GET` | `/api/estadisticas-organizador/{user_id}` | Required | Get likes, followers, and top event for an organizer |
+
+## Response format
+
+List endpoints return a consistent JSON envelope:
+
+```json
+{
+  "mensaje": "Eventos recuperados con éxito",
+  "data": [
+    {
+      "id_evento": "uuid",
+      "nombre": "Feria de Abril",
+      "fecha": "2026-04-15",
+      "likes": 42
+    }
+  ]
+}
+```
+
+<ResponseField name="mensaje" type="string">
+  Human-readable status message in Spanish.
+</ResponseField>
+
+<ResponseField name="data" type="array | object">
+  The resource payload. An array for list endpoints, an object for single-resource endpoints.
+</ResponseField>
+
+Single-resource endpoints (such as `GET /api/eventos/{id}` and `GET /api/perfil`) return the object directly without the envelope.
+
+## Error responses
+
+The API uses standard HTTP status codes:
+
+| Code | Meaning |
+|------|---------|
+| `400` | Bad request — invalid input or server-side error detail |
+| `401` | Unauthorized — missing, malformed, or expired token |
+| `403` | Forbidden — authenticated but insufficient role/ownership |
+| `404` | Not found — resource does not exist |
+
+Error bodies follow this shape:
+
+```json
+{
+  "detail": "Evento no encontrado en LebriJaleo"
+}
+```
+
+<Warning>
+The `detail` field is written in Spanish. Client applications should map known error messages to localized UI strings rather than displaying the raw detail to end users.
+</Warning>

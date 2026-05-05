@@ -1,0 +1,142 @@
+---
+title: "Favorites API — save and toggle event favorites"
+description: "Reference for LebriJaleo favorites endpoints: get favorite counts, toggle an event favorite on or off, and list all your saved events."
+keywords: ["LebriJaleo", "favorites", "favoritos", "likes", "API", "toggle"]
+---
+
+The Favorites API lets users save events they are interested in. The toggle endpoint adds or removes a favorite in a single call, and the list endpoint returns every event the authenticated user has saved.
+
+---
+
+## GET /api/eventos/\{evento_id\}/favoritos
+
+Returns the total favorites count for an event. If a valid Bearer token is included, also returns whether the authenticated user has favorited the event.
+
+<ParamField path="evento_id" type="string" required>
+  UUID of the event to check.
+</ParamField>
+
+<Info>
+  Authentication is optional. Without a token, `is_favorite` is always `false`.
+</Info>
+
+```bash
+# Without authentication
+curl http://localhost:8000/api/eventos/3f2e1a00-dead-beef-cafe-000000000001/favoritos
+
+# With authentication
+curl http://localhost:8000/api/eventos/3f2e1a00-dead-beef-cafe-000000000001/favoritos \
+  -H "Authorization: Bearer <token>"
+```
+
+### Response
+
+<ResponseField name="count" type="number">
+  Total number of users who have favorited this event.
+</ResponseField>
+
+<ResponseField name="is_favorite" type="boolean">
+  `true` if the authenticated user has favorited this event. Always `false` when no valid token is provided.
+</ResponseField>
+
+---
+
+## POST /api/eventos/\{evento_id\}/favoritos
+
+Toggles the authenticated user's favorite status for an event. If the event is already favorited, the favorite is removed. If it is not favorited, it is added. Requires authentication.
+
+<ParamField path="evento_id" type="string" required>
+  UUID of the event to toggle.
+</ParamField>
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the authenticated user.
+</ParamField>
+
+```bash
+curl -X POST http://localhost:8000/api/eventos/3f2e1a00-dead-beef-cafe-000000000001/favoritos \
+  -H "Authorization: Bearer <token>"
+```
+
+### Response
+
+<ResponseField name="count" type="number">
+  Updated total favorites count after the toggle.
+</ResponseField>
+
+<ResponseField name="is_favorite" type="boolean">
+  New favorite status for the authenticated user. `true` if just added, `false` if just removed.
+</ResponseField>
+
+<Tip>
+  Because this endpoint toggles the state, you can call it repeatedly to add and remove the favorite without needing a separate delete endpoint.
+</Tip>
+
+---
+
+## GET /api/mis-favoritos
+
+Returns all events the authenticated user has saved as favorites, ordered by event date ascending. Requires authentication.
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the authenticated user.
+</ParamField>
+
+```bash
+curl http://localhost:8000/api/mis-favoritos \
+  -H "Authorization: Bearer <token>"
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  `"Eventos recuperados con éxito"` or `"No hay favoritos"` when the list is empty.
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  <Expandable title="event object properties">
+    <ResponseField name="id_evento" type="string">
+      UUID of the event.
+    </ResponseField>
+    <ResponseField name="nombre" type="string">
+      Event name.
+    </ResponseField>
+    <ResponseField name="descripcion" type="string">
+      Full description.
+    </ResponseField>
+    <ResponseField name="lugar" type="string">
+      Venue name or address.
+    </ResponseField>
+    <ResponseField name="fecha" type="string">
+      Date in `YYYY-MM-DD` format.
+    </ResponseField>
+    <ResponseField name="hora" type="string">
+      Time in `HH:MM:SS` format.
+    </ResponseField>
+    <ResponseField name="precio" type="number">
+      Ticket price. `0` for free events.
+    </ResponseField>
+    <ResponseField name="cartel_url" type="string">
+      Public URL of the event banner image.
+    </ResponseField>
+    <ResponseField name="categoria" type="string">
+      Event category string.
+    </ResponseField>
+    <ResponseField name="aforo_max" type="number | null">
+      Maximum capacity. `null` if unlimited.
+    </ResponseField>
+    <ResponseField name="estado" type="string">
+      Current event status.
+    </ResponseField>
+    <ResponseField name="id_empresario" type="string">
+      UUID of the organizer who created the event.
+    </ResponseField>
+    <ResponseField name="likes" type="number">
+      Total favorites count for this event.
+    </ResponseField>
+  </Expandable>
+</ResponseField>

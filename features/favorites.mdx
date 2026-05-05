@@ -1,0 +1,147 @@
+---
+title: 'Saving and managing favorite events'
+description: 'Learn how to favorite events on LebriJaleo, where the likes count appears, and how to view your personal favorites feed on web and mobile.'
+keywords: ['favorites', 'likes', 'heart', 'saved events', 'mis favoritos']
+---
+
+LebriJaleo lets you save any event as a favorite with a single tap or click. Your saved events are collected in a personal feed you can revisit at any time, and the total number of favorites is shown publicly on every event card as a likes count.
+
+## Favoriting an event
+
+Favoriting is a toggle — the same action adds or removes the event depending on its current state. You must be logged in to favorite events.
+
+<Tabs>
+  <Tab title="Web">
+    The heart icon appears on every event card in the cartelera and in the full-screen event detail view. Click it to add the event to your favorites. Click it again to remove it. The likes counter next to the heart updates immediately to reflect the new total.
+  </Tab>
+  <Tab title="Mobile">
+    The heart icon appears on event cards in the home feed and on the event detail screen. Tap it to toggle. The counter updates in real time after the API response returns.
+  </Tab>
+</Tabs>
+
+### How the toggle works
+
+When you tap the heart, the app calls:
+
+```http
+POST /api/eventos/{evento_id}/favoritos
+Authorization: Bearer <your_token>
+```
+
+The backend checks whether a row already exists in the `favoritos` table for your `id_usuario` and the given `id_evento`:
+
+- If no row exists, one is inserted — the event is now a favorite.
+- If a row exists, it is deleted — the event is removed from your favorites.
+
+The response includes the updated total count and your new favorited state:
+
+```json
+{
+  "count": 42,
+  "is_favorite": true
+}
+```
+
+### Checking favorite status on page load
+
+To render the heart icon in the correct state when an event detail page loads, the app calls:
+
+```http
+GET /api/eventos/{evento_id}/favoritos
+Authorization: Bearer <your_token>   (optional)
+```
+
+Unauthenticated requests return the count with `is_favorite: false`. Authenticated requests also check whether the current user has favorited the event:
+
+```json
+{
+  "count": 42,
+  "is_favorite": false
+}
+```
+
+## The likes count on event cards
+
+Every event in the cartelera and in organizer profiles carries a `likes` field. This is computed server-side by joining the `favoritos` table and counting rows for that event. The value is returned as part of the event object on every list endpoint — no separate request is needed to render the count.
+
+<Info>
+The `likes` count is a snapshot taken at request time. If you need a perfectly live count on an open detail page, you can poll `GET /api/eventos/{evento_id}/favoritos` on an interval, though the default implementation fetches it once on mount.
+</Info>
+
+## Your favorites feed
+
+Your personal favorites feed shows every event you have marked as a favorite, ordered by event date.
+
+<Tabs>
+  <Tab title="Web">
+    Access your favorites from the sidebar navigation. The page fetches your list on load and displays the same event cards as the cartelera. You can search within your favorites by name, venue, or category using the search bar at the top.
+  </Tab>
+  <Tab title="Mobile">
+    Open the **Mis Favoritos** tab. Pull down to refresh the list. A search bar at the top filters results by event name, venue, or category. The subtitle shows a live count of how many events you have saved.
+
+    If you have no favorites yet, an empty state prompts you to explore the cartelera:
+
+    ```
+    "Aún no tienes favoritos. Guarda tus eventos favoritos para acceder a ellos rápidamente."
+    ```
+  </Tab>
+</Tabs>
+
+### API endpoint
+
+```http
+GET /api/mis-favoritos
+Authorization: Bearer <your_token>
+```
+
+This endpoint:
+1. Queries the `favoritos` table for all rows where `id_usuario` matches your account.
+2. Fetches the full event details for each `id_evento` returned, including the current `likes` count.
+3. Returns the events ordered by `fecha` ascending.
+
+```json
+{
+  "mensaje": "Eventos recuperados con éxito",
+  "data": [
+    {
+      "id_evento": "...",
+      "nombre": "...",
+      "lugar": "...",
+      "fecha": "2026-06-15",
+      "hora": "21:00:00",
+      "precio": 0,
+      "categoria": "Flamenco",
+      "estado": "Activo",
+      "likes": 17,
+      ...
+    }
+  ]
+}
+```
+
+## Favorites on public profiles
+
+Your favorites are visible on your public profile, but only if you are a **Cliente**. When someone views your profile at `GET /api/perfil/{user_id}`, the response includes a `favoritos` array containing the events you have saved. This lets other users discover events through the people they follow.
+
+If the viewed profile belongs to an **Empresario**, the response returns their created `eventos` instead of favorites.
+
+<Note>
+Favorites are not shown on Empresario profiles because the relevant public content for an organizer is their event portfolio, not their personal saved list.
+</Note>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Event discovery and browsing" icon="calendar" href="/features/events">
+    How the cartelera works and where the likes count appears on event cards.
+  </Card>
+  <Card title="Social features" icon="users" href="/features/social">
+    How public profiles and the follow system interact with favorites.
+  </Card>
+  <Card title="Favorites API reference" icon="code" href="/api/favorites">
+    Full endpoint reference for the favorites toggle and the personal feed.
+  </Card>
+  <Card title="Profile API reference" icon="user" href="/api/profile">
+    How favorites appear on public Cliente profiles.
+  </Card>
+</CardGroup>

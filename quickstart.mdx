@@ -1,81 +1,151 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
-icon: 'rocket'
+title: "Get started with LebriJaleo in minutes"
+description: "Step-by-step guide to creating your LebriJaleo account, browsing the event cartelera, saving favorites, and publishing your first event as an organizer."
+keywords: ["quickstart", "LebriJaleo", "create account", "browse events", "organizer"]
 ---
 
-## Get started in three steps
+This guide walks you through your first session on LebriJaleo — from creating an account to saving your first favorite event. If you want to publish events as an organizer, there's a separate section below covering the Empresario workflow.
 
-Get your documentation site running locally and make your first customization.
+## For event-goers
 
-### Step 1: Set up your local environment
+<Tabs>
+  <Tab title="Web">
+    <Steps>
+      <Step title="Create your account">
+        Open the LebriJaleo web app and click **Sign up**. Enter your email address and choose a password. After confirming your email, you are signed in with the **Cliente** role.
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+        <Note>
+          All new accounts are Clientes by default. You can browse every event, save favorites, and follow organizers without any further setup.
+        </Note>
+      </Step>
+      <Step title="Set up your profile">
+        Click your avatar in the sidebar to open your profile. Add a display name, username, short biography, and your location. You can also upload an avatar and a banner image.
 
-### Step 2: Deploy your changes
+        Profile images are uploaded to Supabase Storage via `POST /api/upload` and stored as public URLs on your profile record.
+      </Step>
+      <Step title="Browse the cartelera">
+        The **Home** screen shows the full cartelera — a filterable grid of upcoming events in Lebrija. You can:
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+        - Type in the search bar to filter by event name or venue
+        - Click **Categorías** in the top bar to filter by one or more categories (Flamenco, Gastronomía, Música, Teatro, Arte, Deporte, Cultura, Ocio Nocturno)
+        - Use the date range picker in the right-hand panel to narrow results to a specific window
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+        By default the cartelera shows events from today through the next nine upcoming events.
+      </Step>
+      <Step title="Open an event">
+        Click any event card to open its detail page. You'll see the event poster, date, time, venue, price, category, capacity, and the organizer's profile.
+      </Step>
+      <Step title="Save to favorites">
+        On the event detail page, click the **heart icon** to add the event to your favorites. The like count updates immediately. You can view all your saved events from your profile under the **Favorites** tab.
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+        <Tip>
+          You can toggle a favorite on and off at any time. The heart turns filled when the event is saved.
+        </Tip>
+      </Step>
+      <Step title="Follow an organizer">
+        Click the organizer's name or avatar on any event to visit their profile. Click **Follow** to add them to your network. Their future events will appear in your social feed, and they show up in your **Friends** list.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Mobile">
+    <Steps>
+      <Step title="Install the app">
+        Download the LebriJaleo app from the App Store or Google Play. Open it and tap **Create account**. Enter your email and password, then confirm your email to complete sign-up.
+      </Step>
+      <Step title="Set up your profile">
+        Tap the **Profile** tab at the bottom of the screen. Tap **Edit profile** to add your display name, username, biography, and location. Use the image picker to upload an avatar or banner photo from your camera roll.
+      </Step>
+      <Step title="Browse events">
+        The **Home** tab shows the upcoming events cartelera. Swipe through the event cards to explore what's on. Tap the filter icon to open category and date filters.
 
-### Step 3: Go live
+        The calendar view (available in the **Calendar** tab) shows events laid out by date so you can plan ahead.
+      </Step>
+      <Step title="Open and save an event">
+        Tap any event card to see its full details — poster image, time, location, price, and organizer. Tap the **heart icon** to save it to your favorites. A haptic pulse confirms the action.
+      </Step>
+      <Step title="Follow organizers and friends">
+        Tap the **Social** tab to search for users by name or username. Tap any result to view their profile, then tap **Follow**. Your followed users appear in the **Friends** tab.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+## For organizers (Empresario role)
+
+Publishing events on LebriJaleo requires the **Empresario** role. Clientes can request it from an Administrator.
+
+<Steps>
+  <Step title="Request the Empresario role">
+    From the LebriJaleo home screen, find the **"¿Eres organizador?"** banner in the right-hand filter panel and click **Empezar ahora**. This opens a pre-filled email to the platform administrator requesting the Empresario role.
+
+    Include your username and the type of events you plan to publish. An Administrator will promote your account using the admin dashboard.
+
+    <Info>
+      Only Administradores can assign the Empresario role. The process is manual and typically takes one business day.
+    </Info>
+  </Step>
+  <Step title="Confirm your new role">
+    Once promoted, log out and back in to refresh your session token. The organizer dashboard and **Create event** button will appear in your sidebar (web) or profile tab (mobile).
+  </Step>
+  <Step title="Create your first event">
+    <Tabs>
+      <Tab title="Web">
+        Click **Create event** in the sidebar. Fill in the required fields:
+
+        | Field | Notes |
+        |---|---|
+        | **Title** | The public event name |
+        | **Description** | Full details about the event |
+        | **Category** | One of the eight available categories |
+        | **Date & time** | Must be a future date — past dates are rejected |
+        | **Location** | Venue name or address |
+        | **Price** | Set to free or enter a price in euros |
+        | **Capacity** | Optional maximum attendance |
+        | **Poster** | Upload a JPG, PNG, GIF, or WebP image |
+
+        Click **Publish**. The event appears in the cartelera immediately with status `Activo`.
+      </Tab>
+      <Tab title="Mobile">
+        Tap the **+** button on the Home tab or go to your Profile and tap **New event**. Fill in the same fields as the web form. Tap your poster area to pick an image from your camera roll or take a new photo.
+
+        Tap **Publish** to submit. The event goes live on the cartelera straight away.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Manage your events">
+    Your events appear in the **My events** section of your profile. From there you can:
+
+    - **Edit** any event to update details or replace the poster image
+    - **Delete** an event, which also removes all associated favorites
+
+    <Warning>
+      Events with a past date cannot be created or updated. If you need to reschedule, delete the event and create a new one with the correct date.
+    </Warning>
+  </Step>
+  <Step title="Track your performance">
+    Open the **Stats** section of your organizer dashboard to see:
+
+    - Total likes across all your events
+    - Total follower count
+    - Your top event by number of favorites
+
+    These stats are also visible to the Administrator who manages your account.
+  </Step>
+</Steps>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Platform architecture" icon="sitemap" href="/architecture">
+    Learn how the web app, mobile app, and API work together under the hood.
+  </Card>
+  <Card title="Events in depth" icon="calendar-days" href="/features/events">
+    Full details on event creation, categories, filtering, and the cartelera.
+  </Card>
+  <Card title="Favorites" icon="heart" href="/features/favorites">
+    How favorites are stored, toggled, and displayed on profiles.
+  </Card>
+  <Card title="User roles" icon="users" href="/features/user-roles">
+    Complete reference for Cliente, Empresario, and Administrador capabilities.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

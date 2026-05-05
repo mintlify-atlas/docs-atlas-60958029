@@ -1,0 +1,167 @@
+---
+title: 'Authentication in the LebriJaleo mobile app'
+description: 'Learn how LebriJaleo uses Supabase Auth with AsyncStorage for session persistence, JWT tokens for API calls, and protected screen redirects on mobile.'
+keywords: ['supabase', 'authentication', 'jwt', 'session', 'async storage', 'login', 'register', 'lebrijaleo']
+---
+
+The LebriJaleo mobile app uses Supabase Auth to handle user identity. Sessions are stored on-device using AsyncStorage so you stay logged in between app restarts. When the app calls the FastAPI backend, it attaches the Supabase JWT as a Bearer token to authenticate requests.
+
+## How authentication works
+
+The Supabase client is initialized in `lib/supabase.ts` with AsyncStorage as the session storage adapter on native (iOS/Android). On web, the default `localStorage`-based storage is used instead.
+
+```ts lib/supabase.ts
+import 'react-native-url-polyfill/auto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import { createClient } from '@supabase/supabase-js';
+
+const isWeb = Platform.OS === 'web';
+const isBrowser = typeof window !== 'undefined';
+
+export const supabase = createClient(
+  process.env.EXPO_PUBLIC_SUPABASE_URL!,
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!,
+  {
+    auth: {
+      storage: isWeb ? undefined : AsyncStorage,
+      autoRefreshToken: isBrowser,
+      persistSession: isWeb ? isBrowser : true,
+      detectSessionInUrl: isWeb && isBrowser,
+    },
+  }
+);
+```
+
+`react-native-url-polyfill/auto` is imported at the top of this file to patch the global `URL` class, which Supabase requires in the React Native environment.
+
+## Creating an account
+
+To create a new account, open the app and tap **Registrate** on the login screen, or navigate to `/register`.
+
+<Steps>
+  <Step title="Fill in your details">
+    Enter your full name, a username, your email address, and a password on the registration form at `app/register.tsx`.
+  </Step>
+  <Step title="Submit the form">
+    Tap **Crear cuenta**. The app calls `supabase.auth.signUp()` with your email and password, passing `nombre` and `username` as user metadata.
+
+    ```ts
+    const { error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: {
+          nombre: name.trim(),
+          username: username.trim(),
+        },
+      },
+    });
+    ```
+  </Step>
+  <Step title="Confirm your email">
+    Supabase sends a confirmation email to the address you provided. Check your inbox and click the confirmation link before signing in.
+
+    <Note>
+    If you try to log in before confirming your email, the app will display "Debes confirmar tu correo antes de iniciar sesion."
+    </Note>
+  </Step>
+  <Step title="Sign in">
+    After confirming your email, you are redirected to the login screen automatically (after a 1.5 s delay). Enter your credentials to sign in.
+  </Step>
+</Steps>
+
+## Signing in
+
+<Steps>
+  <Step title="Open the login screen">
+    The app redirects to `/login` on launch (`app/index.tsx` contains `<Redirect href="/login" />`). If you already have an active session stored in AsyncStorage, the app moves you past this screen automatically.
+  </Step>
+  <Step title="Enter your credentials">
+    Type your email address and password into the form on `app/login.tsx`.
+  </Step>
+  <Step title="Tap 'Iniciar sesion'">
+    The app calls `supabase.auth.signInWithPassword()` with your credentials.
+
+    ```ts
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    ```
+
+    On success, Supabase returns a session containing an access token (JWT) and a refresh token. Both are persisted to AsyncStorage automatically.
+  </Step>
+  <Step title="Navigate to the app">
+    After a successful sign-in, `router.replace('/(tabs)')` sends you to the home screen. The `replace` call prevents navigating back to the login screen with the hardware back button.
+  </Step>
+</Steps>
+
+## Session persistence
+
+AsyncStorage holds the Supabase session between app restarts. When you reopen the app, `supabase.auth.getSession()` reads the stored session from AsyncStorage and restores it without requiring you to log in again.
+
+```ts
+const { data: { session } } = await supabase.auth.getSession();
+// session.access_token is the JWT
+```
+
+<Note>
+Supabase access tokens expire after one hour. The client refreshes them automatically using the stored refresh token when `autoRefreshToken` is enabled. On native, this is handled when the app is in the foreground.
+</Note>
+
+## Calling the FastAPI backend with a JWT
+
+Every authenticated request to the FastAPI backend must include the Supabase access token as a Bearer token in the `Authorization` header.
+
+```ts
+const { data: { session } } = await supabase.auth.getSession();
+
+const response = await fetch(`${API_URL}/api/eventos`, {
+  headers: {
+    'Authorization': `Bearer ${session?.access_token}`,
+    'Content-Type': 'application/json',
+  },
+});
+```
+
+The FastAPI backend validates this token against Supabase's public key to identify the user and enforce role-based access control.
+
+<Warning>
+If `session` is `null` (user not logged in or token could not be refreshed), the `access_token` will be `undefined`. Always check for a valid session before making authenticated API calls and redirect to `/login` if none exists.
+</Warning>
+
+## Protected screens
+
+Screens that require authentication — such as `favorites.tsx`, `my-events.tsx`, and `social.tsx` — check for a valid session when they mount. If no session is found, the user is redirected to `/login`.
+
+```ts
+useEffect(() => {
+  supabase.auth.getSession().then(({ data: { session } }) => {
+    if (!session) {
+      router.replace('/login');
+    }
+  });
+}, []);
+```
+
+## Signing out
+
+To sign out, call `supabase.auth.signOut()`. This clears the session from both memory and AsyncStorage, then redirect the user back to `/login`.
+
+```ts
+await supabase.auth.signOut();
+router.replace('/login');
+```
+
+You can trigger sign-out from the profile screen or via the sidebar menu.
+
+## Token expiry
+
+When a session expires and the automatic refresh fails — for example, if the device was offline for an extended period — the app treats the user as unauthenticated. The next call to `supabase.auth.getSession()` returns `null`, and any screen performing an auth check redirects to `/login`. You can then sign in again to obtain a fresh session.
+
+## Related pages
+
+- [API authentication](/api/authentication) — how the FastAPI backend validates JWTs
+- [Mobile navigation](/mobile/navigation) — how protected routes are structured
+- [User roles](/features/user-roles) — Empresario and Admin role permissions

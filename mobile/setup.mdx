@@ -1,0 +1,162 @@
+---
+title: 'Setting up the LebriJaleo mobile app'
+description: 'Install and run the LebriJaleo React Native app locally using Expo SDK 54, from cloning the repo to scanning the QR code on your device.'
+keywords: ['expo', 'react native', 'setup', 'installation', 'lebrijaleo', 'mobile', 'expo go']
+---
+
+The LebriJaleo mobile app is built with React Native, Expo SDK 54, and Expo Router. This guide walks you through installing dependencies, configuring environment variables, and launching the app on a simulator or physical device.
+
+## Prerequisites
+
+Before you start, make sure you have the following installed:
+
+- **Node.js 18+** — [nodejs.org](https://nodejs.org)
+- **Expo CLI** — installed globally via npm
+- A way to run the app: iOS Simulator (macOS only), Android Emulator, or a physical device with the Expo Go app
+
+<CodeGroup>
+
+```bash Install Expo CLI
+npm install -g expo-cli
+```
+
+```bash Verify Node version
+node --version  # must be 18 or higher
+```
+
+</CodeGroup>
+
+<Tip>
+On a physical device, install Expo Go from the [App Store](https://apps.apple.com/app/expo-go/id982107779) or [Google Play](https://play.google.com/store/apps/details?id=host.exp.exponent) to scan the QR code and run the app without building a native binary.
+</Tip>
+
+## Clone and install
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the LebriJaleo monorepo and navigate to the mobile app directory.
+
+    ```bash
+    git clone <repository-url>
+    cd TFG/lebrijaleo-mobile
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    Install all npm dependencies from the `lebrijaleo-mobile/` directory.
+
+    ```bash
+    npm install
+    ```
+
+    This installs the full dependency tree, including Expo SDK ~54.0.33, React Native 0.81.5, expo-router ~6.0.23, @supabase/supabase-js, and react-native-calendars, among others.
+  </Step>
+
+  <Step title="Configure environment variables">
+    Copy the example environment file and fill in your values.
+
+    ```bash
+    cp .env.example .env
+    ```
+
+    Then open `.env` and add all required variables:
+
+    ```bash .env
+    EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+    EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+    EXPO_PUBLIC_API_URL=http://localhost:8000
+    ```
+
+    | Variable | Description |
+    |---|---|
+    | `EXPO_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
+    | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anonymous (public) API key |
+    | `EXPO_PUBLIC_API_URL` | Base URL of the FastAPI backend (defaults to `http://localhost:8000` if omitted) |
+
+    <Note>
+    The `.env.example` file only includes the two Supabase variables. Add `EXPO_PUBLIC_API_URL` manually to point to your backend. The app defaults to `http://localhost:8000` if the variable is absent.
+    </Note>
+
+    <Warning>
+    All `EXPO_PUBLIC_*` variables are bundled into the app at build time and are visible to the client. Never store secrets such as service role keys in these variables.
+    </Warning>
+  </Step>
+
+  <Step title="Start the development server">
+    Launch the Expo development server.
+
+    ```bash
+    npx expo start
+    ```
+
+    A QR code will appear in the terminal. Use it to open the app in Expo Go on your device, or press a key to launch a simulator.
+  </Step>
+</Steps>
+
+## Running on a device or simulator
+
+After running `npx expo start`, you have several options:
+
+<Tabs>
+  <Tab title="iOS Simulator">
+    Press `i` in the terminal to open the app in the iOS Simulator. Requires Xcode installed on macOS.
+
+    ```bash
+    npm run ios
+    # equivalent to: npx expo start --ios
+    ```
+  </Tab>
+  <Tab title="Android Emulator">
+    Press `a` in the terminal to open the app in an Android Emulator. Requires Android Studio and a configured AVD.
+
+    ```bash
+    npm run android
+    # equivalent to: npx expo start --android
+    ```
+  </Tab>
+  <Tab title="Physical device (Expo Go)">
+    Scan the QR code shown in the terminal with the Expo Go app. Your device and development machine must be on the same local network.
+
+    For Android, use the Expo Go camera scanner. On iOS, use the default Camera app to detect the QR code.
+  </Tab>
+  <Tab title="Web">
+    Press `w` to open the app in a browser. Some native features are unavailable in this mode.
+
+    ```bash
+    npm run web
+    # equivalent to: npx expo start --web
+    ```
+  </Tab>
+</Tabs>
+
+## Key dependencies
+
+| Package | Version | Purpose |
+|---|---|---|
+| `expo` | ~54.0.33 | Expo SDK and tooling |
+| `react-native` | 0.81.5 | Core framework |
+| `expo-router` | ~6.0.23 | File-based navigation |
+| `@supabase/supabase-js` | ^2.105.1 | Auth and database client |
+| `react-native-calendars` | ^1.1314.0 | Calendar/date range picker |
+| `@react-native-async-storage/async-storage` | ^2.2.0 | Session persistence |
+| `react-native-reanimated` | ~4.1.1 | Animations |
+| `react-native-gesture-handler` | ~2.28.0 | Gesture support |
+
+## Dev builds vs Expo Go
+
+Expo Go is the fastest way to get started during development, but it only supports packages included in the Expo SDK. If you add a library that requires a custom native module — for example, a third-party SDK with a native `.podspec` or `build.gradle` entry — you will need to create a **development build** instead.
+
+<Note>
+The current dependency set is fully compatible with Expo Go. A custom dev build is only required if you eject or add native modules outside the Expo SDK.
+</Note>
+
+To create a development build using EAS:
+
+```bash
+npm install -g eas-cli
+eas build --profile development --platform ios
+# or
+eas build --profile development --platform android
+```
+
+See the [mobile deployment guide](/deployment/mobile) for production build instructions.

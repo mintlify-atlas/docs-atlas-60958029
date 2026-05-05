@@ -1,0 +1,335 @@
+---
+title: "Events API — create, read, update, delete"
+description: "Reference for LebriJaleo event endpoints: list and retrieve events, create with image upload, update, delete, and list your own published events."
+keywords: ["LebriJaleo", "events", "API", "eventos", "CRUD", "organizer", "Empresario"]
+---
+
+The Events API lets you browse public events without authentication and manage the full lifecycle of an event when you are authenticated as an organizer (`Empresario` role). Every event carries a `likes` counter derived from the `favoritos` table.
+
+---
+
+## GET /api/eventos
+
+Returns all events ordered by date. No authentication required.
+
+```bash
+curl http://localhost:8000/api/eventos
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  Human-readable status message in Spanish.
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  <Expandable title="event object properties">
+    <ResponseField name="id_evento" type="string">
+      UUID of the event.
+    </ResponseField>
+    <ResponseField name="nombre" type="string">
+      Event name.
+    </ResponseField>
+    <ResponseField name="descripcion" type="string">
+      Full description.
+    </ResponseField>
+    <ResponseField name="lugar" type="string">
+      Venue name or address.
+    </ResponseField>
+    <ResponseField name="fecha" type="string">
+      Date in `YYYY-MM-DD` format.
+    </ResponseField>
+    <ResponseField name="hora" type="string">
+      Time in `HH:MM:SS` format.
+    </ResponseField>
+    <ResponseField name="precio" type="number">
+      Ticket price. `0` for free events.
+    </ResponseField>
+    <ResponseField name="cartel_url" type="string">
+      Public URL of the event banner image.
+    </ResponseField>
+    <ResponseField name="categoria" type="string">
+      Event category string.
+    </ResponseField>
+    <ResponseField name="aforo_max" type="number | null">
+      Maximum capacity. `null` if unlimited.
+    </ResponseField>
+    <ResponseField name="estado" type="string">
+      Current status, e.g. `"Activo"` or `"Cancelado"`.
+    </ResponseField>
+    <ResponseField name="id_empresario" type="string">
+      UUID of the organizer who created the event.
+    </ResponseField>
+    <ResponseField name="likes" type="number">
+      Total number of users who have favorited this event.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## GET /api/eventos/\{evento_id\}
+
+Returns a single event by its UUID, including organizer profile information.
+
+<ParamField path="evento_id" type="string" required>
+  UUID of the event to retrieve.
+</ParamField>
+
+```bash
+curl http://localhost:8000/api/eventos/3f2e1a00-dead-beef-cafe-000000000001
+```
+
+### Response
+
+Returns the event object directly (no envelope). Includes all fields from the list endpoint plus:
+
+<ResponseField name="organizador_nombre" type="string | null">
+  Display name of the organizer.
+</ResponseField>
+
+<ResponseField name="organizador_username" type="string | null">
+  Username handle of the organizer.
+</ResponseField>
+
+<ResponseField name="organizador_avatar" type="string | null">
+  Public URL of the organizer's avatar image.
+</ResponseField>
+
+<ResponseField name="creador_nombre" type="string | null">
+  Display name of the admin who created the organizer account, if any.
+</ResponseField>
+
+<ResponseField name="creador_username" type="string | null">
+  Username of the admin who created the organizer account, if any.
+</ResponseField>
+
+<Note>
+  If the organizer's profile cannot be fetched, all organizer fields are returned as `null` instead of failing the request.
+</Note>
+
+---
+
+## POST /api/eventos
+
+Creates a new event. Requires authentication and the `Empresario` role. The request body must be sent as `multipart/form-data` because it includes a file upload.
+
+<Warning>
+  The `date` field must be a future datetime. Submitting a past date returns `400 Bad request`.
+</Warning>
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the authenticated organizer.
+</ParamField>
+
+### Form fields
+
+<ParamField path="title" type="string" required>
+  Event name.
+</ParamField>
+
+<ParamField path="description" type="string" required>
+  Full event description.
+</ParamField>
+
+<ParamField path="category" type="string" required>
+  Event category label.
+</ParamField>
+
+<ParamField path="date" type="string" required>
+  ISO datetime string in `YYYY-MM-DDTHH:MM` format. Must be in the future.
+</ParamField>
+
+<ParamField path="location" type="string" required>
+  Venue name or address.
+</ParamField>
+
+<ParamField path="price" type="string" default="0">
+  Ticket price as a numeric string. Ignored when `isFree` is `"true"`.
+</ParamField>
+
+<ParamField path="capacity" type="string">
+  Maximum capacity as a numeric string. Omit or leave empty for unlimited.
+</ParamField>
+
+<ParamField path="ticketLink" type="string">
+  External URL to purchase tickets. Optional.
+</ParamField>
+
+<ParamField path="isFree" type="string" default="false">
+  Set to `"true"` to force `precio` to `0.0` regardless of `price`.
+</ParamField>
+
+<ParamField path="banner" type="file" required>
+  Event banner image. Uploaded to Supabase Storage at path `carteles/{uuid}.{ext}`.
+</ParamField>
+
+```bash
+curl -X POST http://localhost:8000/api/eventos \
+  -H "Authorization: Bearer <token>" \
+  -F "title=Noche de Flamenco" \
+  -F "description=Una noche inolvidable de cante jondo en el Teatro de Lebrija" \
+  -F "category=Flamenco" \
+  -F "date=2026-09-15T20:00" \
+  -F "location=Recinto Ferial de Lebrija" \
+  -F "price=5" \
+  -F "capacity=500" \
+  -F "isFree=false" \
+  -F "banner=@/path/to/banner.jpg"
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  `"Evento creado con éxito"`
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array containing the newly created event record as returned by Supabase.
+</ResponseField>
+
+---
+
+## PUT /api/eventos/\{evento_id\}
+
+Updates an existing event. Only the organizer who owns the event or the admin who created that organizer's account can update it. Requires `multipart/form-data`.
+
+<Warning>
+  The `date` field must still be in the future. A past date returns `400 Bad request`.
+</Warning>
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the event owner or their creating admin.
+</ParamField>
+
+<ParamField path="evento_id" type="string" required>
+  UUID of the event to update.
+</ParamField>
+
+### Form fields
+
+Same fields as `POST /api/eventos`. The `banner` field is optional — omitting it keeps the existing banner.
+
+```bash
+curl -X PUT http://localhost:8000/api/eventos/3f2e1a00-dead-beef-cafe-000000000001 \
+  -H "Authorization: Bearer <token>" \
+  -F "title=Noche de Flamenco (actualizada)" \
+  -F "description=Descripción actualizada" \
+  -F "category=Flamenco" \
+  -F "date=2026-09-16T20:00" \
+  -F "location=Recinto Ferial de Lebrija" \
+  -F "price=6" \
+  -F "isFree=false"
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  `"Evento actualizado con éxito"`
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array containing the updated event record.
+</ResponseField>
+
+---
+
+## DELETE /api/eventos/\{evento_id\}
+
+Deletes an event and all associated favorites. Only the event owner or their creating admin can delete it.
+
+<Warning>
+  This action is irreversible. All favorites for the deleted event are also permanently removed.
+</Warning>
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the event owner or their creating admin.
+</ParamField>
+
+<ParamField path="evento_id" type="string" required>
+  UUID of the event to delete.
+</ParamField>
+
+```bash
+curl -X DELETE http://localhost:8000/api/eventos/3f2e1a00-dead-beef-cafe-000000000001 \
+  -H "Authorization: Bearer <token>"
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  `"Evento eliminado con éxito"`
+</ResponseField>
+
+---
+
+## GET /api/mis-eventos
+
+Returns all events published by the authenticated organizer, ordered by date descending. Requires authentication.
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the authenticated organizer.
+</ParamField>
+
+```bash
+curl http://localhost:8000/api/mis-eventos \
+  -H "Authorization: Bearer <token>"
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  `"Eventos recuperados con éxito"`
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  <Expandable title="event object properties">
+    <ResponseField name="id_evento" type="string">
+      UUID of the event.
+    </ResponseField>
+    <ResponseField name="nombre" type="string">
+      Event name.
+    </ResponseField>
+    <ResponseField name="descripcion" type="string">
+      Full description.
+    </ResponseField>
+    <ResponseField name="lugar" type="string">
+      Venue name or address.
+    </ResponseField>
+    <ResponseField name="fecha" type="string">
+      Date in `YYYY-MM-DD` format.
+    </ResponseField>
+    <ResponseField name="hora" type="string">
+      Time in `HH:MM:SS` format.
+    </ResponseField>
+    <ResponseField name="precio" type="number">
+      Ticket price.
+    </ResponseField>
+    <ResponseField name="cartel_url" type="string">
+      Public URL of the event banner image.
+    </ResponseField>
+    <ResponseField name="categoria" type="string">
+      Event category string.
+    </ResponseField>
+    <ResponseField name="aforo_max" type="number | null">
+      Maximum capacity.
+    </ResponseField>
+    <ResponseField name="estado" type="string">
+      Current status.
+    </ResponseField>
+    <ResponseField name="id_empresario" type="string">
+      UUID of the organizer.
+    </ResponseField>
+    <ResponseField name="likes" type="number">
+      Total favorites count.
+    </ResponseField>
+  </Expandable>
+</ResponseField>

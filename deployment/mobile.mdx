@@ -1,0 +1,181 @@
+---
+title: "Building and publishing the LebriJaleo mobile app"
+description: "How to run the LebriJaleo Expo app in development, build production binaries with EAS Build, and publish to the App Store and Google Play."
+keywords: ["expo", "eas build", "react native", "android", "ios", "app store", "google play", "mobile deployment"]
+---
+
+The LebriJaleo mobile app is built with Expo SDK 54 and React Native. Development uses Expo Go for fast iteration, while production builds are handled by Expo Application Services (EAS). This page covers both workflows.
+
+## Prerequisites
+
+- Node.js 18 or later and `npm`
+- The [Expo CLI](https://docs.expo.dev/more/expo-cli/) (`npm install -g expo-cli`) or `npx expo`
+- An [Expo account](https://expo.dev) for EAS builds and updates
+- The LebriJaleo backend deployed and its public URL available (see [Deploying the backend](/deployment/backend))
+
+## Environment variables
+
+The mobile app reads the backend URL from a single environment variable:
+
+| Variable | Description |
+|---|---|
+| `EXPO_PUBLIC_API_URL` | The public URL of your deployed FastAPI backend |
+
+Create a `.env` file in the `lebrijaleo-mobile/` directory:
+
+```bash .env
+EXPO_PUBLIC_API_URL=https://your-backend.railway.app
+```
+
+Variables prefixed with `EXPO_PUBLIC_` are inlined at build time and accessible in the bundle. Do not store secrets in this file.
+
+## Running in development
+
+<Steps>
+  <Step title="Install dependencies">
+    From the `lebrijaleo-mobile/` directory:
+
+    ```bash
+    npm install
+    ```
+  </Step>
+
+  <Step title="Create the .env file">
+    Add `EXPO_PUBLIC_API_URL` pointing to your local or deployed backend.
+  </Step>
+
+  <Step title="Start the Expo development server">
+    ```bash
+    npx expo start
+    ```
+
+    Scan the QR code with the Expo Go app on your Android or iOS device to open the app.
+  </Step>
+</Steps>
+
+You can also target a specific platform directly:
+
+<CodeGroup>
+
+```bash Android emulator
+npm run android
+```
+
+```bash iOS simulator
+npm run ios
+```
+
+```bash Web browser
+npm run web
+```
+
+</CodeGroup>
+
+## App configuration
+
+Core app metadata is defined in `app.json`. Key fields relevant to deployment:
+
+| Field | Value |
+|---|---|
+| `expo.name` | `lebrijaleo-mobile` |
+| `expo.slug` | `lebrijaleo-mobile` |
+| `expo.version` | `1.0.0` |
+| `expo.scheme` | `lebrijaleomobile` |
+| `expo.orientation` | `portrait` |
+| `expo.ios.supportsTablet` | `true` |
+
+Update `expo.version` before each store release. EAS uses this value when creating build artifacts.
+
+## Building for production with EAS
+
+EAS Build compiles your app in the cloud without requiring a local Xcode or Android Studio installation.
+
+<Steps>
+  <Step title="Install the EAS CLI">
+    ```bash
+    npm install -g eas-cli
+    ```
+  </Step>
+
+  <Step title="Log in and configure EAS">
+    ```bash
+    eas login
+    eas build:configure
+    ```
+
+    This creates an `eas.json` file in your project with build profiles.
+  </Step>
+
+  <Step title="Set your production API URL">
+    Ensure `EXPO_PUBLIC_API_URL` in your `.env` file (or EAS environment secrets) points to your production backend URL.
+  </Step>
+
+  <Step title="Build for your target platform">
+    <Tabs>
+      <Tab title="Android">
+        ```bash
+        eas build --platform android
+        ```
+
+        EAS produces an `.aab` (Android App Bundle) suitable for Google Play submission.
+      </Tab>
+      <Tab title="iOS">
+        ```bash
+        eas build --platform ios
+        ```
+
+        EAS produces an `.ipa` file. You will need an Apple Developer account and the app registered in App Store Connect.
+      </Tab>
+      <Tab title="Both platforms">
+        ```bash
+        eas build --platform all
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+<Note>
+EAS Build runs on Expo's managed infrastructure. The first build for each platform may take several minutes while the cloud environment is provisioned.
+</Note>
+
+## Publishing over-the-air updates
+
+EAS Update lets you push JavaScript and asset changes to users without a new store release.
+
+```bash
+eas update
+```
+
+<Warning>
+OTA updates only apply to JavaScript and assets. Changes to native modules, app permissions, or `app.json` native fields require a new binary built with `eas build`.
+</Warning>
+
+## Submitting to app stores
+
+Once you have a successful build, use EAS Submit to upload directly to the stores.
+
+<Tabs>
+  <Tab title="Google Play">
+    ```bash
+    eas submit --platform android
+    ```
+
+    You will need a Google Play service account key. Follow the [EAS Submit docs](https://docs.expo.dev/submit/android/) to generate one.
+  </Tab>
+  <Tab title="App Store">
+    ```bash
+    eas submit --platform ios
+    ```
+
+    You will need an Apple Developer account with the app registered in App Store Connect and an App Store Connect API key configured in EAS.
+  </Tab>
+</Tabs>
+
+## Related pages
+
+- [Mobile app setup](/mobile/setup)
+- [Mobile app authentication](/mobile/authentication)
+- [Mobile navigation](/mobile/navigation)
+- [Deploying the backend](/deployment/backend)
+- [Deploying the web app](/deployment/web)

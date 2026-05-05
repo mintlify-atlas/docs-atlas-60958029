@@ -1,0 +1,140 @@
+---
+title: "Admin API — manage organizers and roles"
+description: "Reference for LebriJaleo admin endpoints: list organizers you created, revoke organizer roles, and promote client users to the Empresario role."
+keywords: ["LebriJaleo", "admin", "Administrador", "Empresario", "roles", "empresarios", "API"]
+---
+
+The Admin API gives administrators control over organizer accounts. Admins can view the organizers they have created, promote client users to the `Empresario` role, and revoke that role when needed. All endpoints require the `Administrador` role.
+
+<Warning>
+  Every endpoint in this group requires the authenticated user to have the `Administrador` role. Non-admin requests return `403 Forbidden`.
+</Warning>
+
+---
+
+## GET /api/empresarios
+
+Returns all organizer accounts created by the authenticated administrator. Requires authentication and the `Administrador` role.
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for an authenticated administrator.
+</ParamField>
+
+```bash
+curl http://localhost:8000/api/empresarios \
+  -H "Authorization: Bearer <token>"
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  `"Empresarios recuperados con éxito"`
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  <Expandable title="organizer object properties">
+    <ResponseField name="id_usuario" type="string">
+      UUID of the organizer.
+    </ResponseField>
+    <ResponseField name="nombre" type="string">
+      Display name.
+    </ResponseField>
+    <ResponseField name="email" type="string">
+      Email address.
+    </ResponseField>
+    <ResponseField name="avatar_url" type="string | null">
+      Public URL of the organizer's avatar image.
+    </ResponseField>
+    <ResponseField name="banner_url" type="string | null">
+      Public URL of the organizer's profile banner.
+    </ResponseField>
+    <ResponseField name="username" type="string">
+      Username handle.
+    </ResponseField>
+    <ResponseField name="biografia" type="string">
+      Short biography.
+    </ResponseField>
+    <ResponseField name="ubicacion" type="string">
+      Location string.
+    </ResponseField>
+    <ResponseField name="num_eventos" type="number">
+      Total number of events published by this organizer.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<Note>
+  Only organizers whose `creado_por` field matches the authenticated admin's ID are returned. Organizers created by other admins are not visible.
+</Note>
+
+---
+
+## DELETE /api/empresarios/\{user_id\}
+
+Revokes the `Empresario` role from an organizer, demoting them to `Cliente`. All their active events are cancelled, and their `creado_por` field is cleared. Only the admin who originally created the organizer account can perform this action.
+
+<Warning>
+  This action cancels all of the organizer's active events. This cannot be undone through the API.
+</Warning>
+
+<ParamField path="user_id" type="string" required>
+  UUID of the organizer to demote.
+</ParamField>
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for the admin who created this organizer.
+</ParamField>
+
+```bash
+curl -X DELETE http://localhost:8000/api/empresarios/3f2e1a00-dead-beef-cafe-000000000001 \
+  -H "Authorization: Bearer <token>"
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  `"Rol revocado con éxito. Sus eventos han sido cancelados."`
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array containing the updated user record with `rol` set to `"Cliente"` and `creado_por` set to `null`.
+</ResponseField>
+
+---
+
+## PUT /api/admin/asignar-rol/\{user_id\}
+
+Promotes a `Cliente` user to the `Empresario` role. The target user's `creado_por` field is set to the authenticated admin's ID, establishing ownership. Requires authentication and the `Administrador` role.
+
+<ParamField path="user_id" type="string" required>
+  UUID of the `Cliente` user to promote.
+</ParamField>
+
+### Request headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — Supabase JWT for an authenticated administrator.
+</ParamField>
+
+<Info>
+  The target user must currently have the `Cliente` role. Attempting to promote a user who already has any other role returns `400 Bad request`.
+</Info>
+
+```bash
+curl -X PUT http://localhost:8000/api/admin/asignar-rol/3f2e1a00-dead-beef-cafe-000000000001 \
+  -H "Authorization: Bearer <token>"
+```
+
+### Response
+
+<ResponseField name="mensaje" type="string">
+  A confirmation message including the promoted user's name, e.g. `"María García ahora es Empresario"`.
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array containing the updated user record with `rol` set to `"Empresario"` and `creado_por` set to the admin's UUID.
+</ResponseField>

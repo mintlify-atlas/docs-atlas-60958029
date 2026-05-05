@@ -1,0 +1,130 @@
+---
+title: "Authentication in the LebriJaleo web app"
+description: "How to sign up, sign in, and manage your session in LebriJaleo. Covers Supabase Auth, the LoginGate component, and what happens when your session expires."
+keywords: ["authentication", "login", "register", "supabase", "session", "jwt", "logingate"]
+---
+
+LebriJaleo uses [Supabase Auth](https://supabase.com/docs/guides/auth) for all identity management. Your credentials never touch the LebriJaleo servers directly — Supabase handles sign-up, sign-in, and token issuance. The resulting JWT is then forwarded to the FastAPI backend to authorize API requests.
+
+## Creating an account
+
+Navigate to `/register` to create a new account. You need to provide four pieces of information:
+
+- **Full name** — your display name on the platform
+- **Username** — a unique handle used across LebriJaleo (e.g. `maria_garcia`)
+- **Email address** — used for sign-in and account recovery
+- **Password** — at least 6 characters (enforced by Supabase)
+
+<Steps>
+  <Step title="Fill in the registration form">
+    Go to `/register` and complete all four fields. All fields are required.
+  </Step>
+  <Step title="Submit the form">
+    Click **Crear Cuenta**. The app calls `supabase.auth.signUp()` with your email, password, name, and username.
+  </Step>
+  <Step title="Check your email">
+    Supabase sends a confirmation email to the address you provided. You must confirm your email before you can sign in.
+
+    <Warning>
+    If you attempt to sign in before confirming your email, you will see the message: "Debes confirmar tu correo antes de iniciar sesión."
+    </Warning>
+  </Step>
+  <Step title="Sign in">
+    After confirmation, you are redirected to `/login` automatically (or after a 2-second delay). Enter your email and password to access your account.
+  </Step>
+</Steps>
+
+<Note>
+Organizer accounts (`Empresario` role) cannot be self-registered. To request organizer access, contact an administrator via the link shown at the bottom of the registration form.
+</Note>
+
+## Signing in
+
+Go to `/login` and enter your email address and password. Click **Iniciar Sesión**.
+
+On success, the app calls `supabase.auth.signInWithPassword()` and then redirects you to `/`. The root page detects your session and routes you into the app.
+
+If your credentials are incorrect, you will see one of the following messages:
+
+| Error | Displayed message |
+|---|---|
+| Wrong email or password | "El correo electrónico o la contraseña no son correctos." |
+| Email not yet confirmed | "Debes confirmar tu correo antes de iniciar sesión." |
+
+## How your session works
+
+Supabase manages your session using cookies via `@supabase/ssr`. When you sign in:
+
+1. Supabase issues a JWT access token and a refresh token.
+2. The tokens are stored in browser cookies by the `@supabase/ssr` library.
+3. On every page load, the client calls `supabase.auth.getSession()` to check whether a valid session exists.
+4. When the access token is close to expiry, Supabase automatically uses the refresh token to issue a new one.
+
+You do not need to manage tokens manually. The session is maintained transparently across page navigations and browser refreshes.
+
+## How requests reach the backend
+
+Every API call to the FastAPI backend includes your Supabase access token as a Bearer token in the `Authorization` header:
+
+```javascript
+const { data: { session } } = await supabase.auth.getSession();
+
+const response = await fetch(`${API_URL}/api/perfil`, {
+  headers: {
+    'Authorization': `Bearer ${session.access_token}`
+  }
+});
+```
+
+The FastAPI backend validates the token by calling `supabase.auth.get_user(token)`. If the token is valid, the request proceeds. If it is expired or tampered with, the backend returns a `401 Unauthorized` response.
+
+<Note>
+For more details on how the backend validates tokens, see the [API authentication reference](/api/authentication).
+</Note>
+
+## Protected pages and the LoginGate component
+
+Most pages in the app require a valid session. The `LoginGate` component (`src/components/auth/LoginGate.js`) acts as a session guard for the `/login` route specifically — it checks whether you already have an active session when you visit `/login` and, if so, redirects you straight to `/home` so you don't see the sign-in form unnecessarily.
+
+For the rest of the app, protected pages check for a session on mount. If no session is found, you are redirected to `/login`.
+
+```
+User visits a protected page
+         │
+         ▼
+  supabase.auth.getSession()
+         │
+   ┌─────┴─────┐
+   │           │
+session      no session
+found          found
+   │           │
+   ▼           ▼
+render       redirect to
+ page         /login
+```
+
+## Signing out
+
+To sign out, use the sign-out option available from your profile settings at `/profile/edit`. This calls `supabase.auth.signOut()`, which clears the session cookies and invalidates the local token. You are then redirected to the landing page at `/`.
+
+## When your session expires
+
+Supabase access tokens expire after one hour by default. The `@supabase/ssr` client automatically attempts to refresh the token using the refresh token stored in your cookies. In most cases this happens invisibly in the background.
+
+If both the access token and the refresh token have expired (for example, if you have been inactive for an extended period), your next API request will fail with a `401` response. At that point the app redirects you to `/login` to sign in again.
+
+<Warning>
+Closing the browser does not sign you out. Your session persists in cookies until it expires or you explicitly sign out.
+</Warning>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="API authentication" icon="key" href="/api/authentication">
+    How the FastAPI backend validates Supabase tokens on every request.
+  </Card>
+  <Card title="User roles" icon="users" href="/features/user-roles">
+    Learn about the Cliente, Empresario, and Administrador roles and what each can do.
+  </Card>
+</CardGroup>

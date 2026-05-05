@@ -1,0 +1,212 @@
+---
+title: 'Social features: following users and friends'
+description: "Discover how LebriJaleo's follow system works — search for users, follow or unfollow with a toggle, manage your friends list, and view public profiles."
+keywords: ['social', 'follow', 'friends', 'amigos', 'user search', 'profile', 'organizer stats']
+---
+
+LebriJaleo includes a lightweight social layer that lets you follow other users and explore their profiles. Following is one-directional — you can follow anyone without requiring them to follow you back. The people you follow appear in your friends list, and their organizer events or favorite events are visible on their public profiles.
+
+## Following and unfollowing
+
+Following is a toggle operation. A single API call either adds or removes the follow relationship depending on whether you already follow that person.
+
+```http
+POST /api/amigos/{user_id}
+Authorization: Bearer <your_token>
+```
+
+The backend checks whether a row exists in the `amigos` table where `id_usuario` is your account and `id_amigo` is the target user:
+
+- If no row exists, one is inserted and `es_amigo` returns `true`.
+- If a row exists, it is deleted and `es_amigo` returns `false`.
+
+The response also includes the current follower count for the target user:
+
+```json
+{
+  "es_amigo": true,
+  "conteo_amigos": 14
+}
+```
+
+<Note>
+You cannot follow yourself. The endpoint returns a `400` error if you attempt to follow your own `user_id`.
+</Note>
+
+### Checking follow status
+
+To render a Follow / Unfollow button in the correct state when a profile page loads, the app calls:
+
+```http
+GET /api/amigos/{user_id}/estado
+Authorization: Bearer <your_token>   (optional)
+```
+
+Unauthenticated requests return `es_amigo: false` along with the public follower count. Authenticated requests also check whether the current user follows that person:
+
+```json
+{
+  "es_amigo": false,
+  "conteo_amigos": 14
+}
+```
+
+## Finding users to follow
+
+Use the user search endpoint to find accounts by name or username:
+
+```http
+GET /api/usuarios/buscar?q=nombre
+Authorization: Bearer <your_token>
+```
+
+Constraints:
+- The query string `q` must be at least **2 characters** long. Shorter queries return an empty result.
+- Results are limited to **20 users**.
+- Your own account is excluded from results.
+- Each result includes an `es_amigo` field indicating whether you already follow that person.
+
+```json
+{
+  "data": [
+    {
+      "id_usuario": "...",
+      "nombre": "María López",
+      "username": "marialopez",
+      "avatar_url": "...",
+      "rol": "Empresario",
+      "ubicacion": "Lebrija",
+      "es_amigo": false
+    }
+  ]
+}
+```
+
+The search matches against both `nombre` and `username` fields (case-insensitive).
+
+## The social page
+
+<Tabs>
+  <Tab title="Mobile">
+    Open the **Social** screen from the sidebar. The screen is split into two areas:
+
+    **User search banner** — A prominently styled search field at the top lets you search for people by name or username. Results appear in a card below the banner as you type (with a 400ms debounce). Each result shows the user's avatar, display name, handle, role badge (if Empresario), and an Add/Remove button.
+
+    **Friends list** — Below the search results, all users you currently follow are listed. You can:
+    - Filter the list by name or username using the filter input in the header.
+    - Sort by **Recientes** (most recently followed first) or **A-Z** (alphabetical by name).
+    - Switch between **grid view** (avatar-focused cards) and **list view** (compact rows).
+    - Tap **Ver perfil** to open a user's public profile.
+    - Tap **Quitar** to unfollow someone.
+  </Tab>
+  <Tab title="Web">
+    Social management on the web is available through user profiles and the sidebar navigation. Search for users using the search feature, then follow or unfollow from their profile page.
+  </Tab>
+</Tabs>
+
+## Your friends list
+
+To fetch the list of users you follow:
+
+```http
+GET /api/mis-amigos
+Authorization: Bearer <your_token>
+```
+
+The response returns profiles ordered by when you followed them (most recent first), with an additional `amigo_desde` timestamp:
+
+```json
+{
+  "mensaje": "Amigos recuperados con éxito",
+  "data": [
+    {
+      "id_usuario": "...",
+      "nombre": "Carlos Ruiz",
+      "username": "carlosruiz",
+      "avatar_url": "...",
+      "rol": "Empresario",
+      "ubicacion": "Lebrija",
+      "amigo_desde": "2026-04-12T18:30:00Z"
+    }
+  ]
+}
+```
+
+If you follow nobody yet, the endpoint returns `"No tienes amigos aún"` with an empty `data` array.
+
+## Public profiles
+
+Every user has a public profile accessible to anyone:
+
+```http
+GET /api/perfil/{user_id}
+```
+
+The response shape differs based on the user's role:
+
+| Role | `eventos` field | `favoritos` field |
+|---|---|---|
+| Empresario | Their created events, ordered by date descending | Empty array |
+| Cliente | Empty array | Events they have favorited, ordered by date ascending |
+
+Each event in the profile response includes the `likes` count alongside the standard event fields.
+
+<Info>
+Public profiles do not require authentication. This means anyone — including unauthenticated visitors — can browse an organizer's event portfolio or a Cliente's saved favorites list.
+</Info>
+
+## Organizer statistics
+
+Empresarios and their Administrators can access a detailed statistics view:
+
+```http
+GET /api/estadisticas-organizador/{user_id}
+Authorization: Bearer <your_token>
+```
+
+Access is restricted to:
+- The Empresario themselves.
+- The Administrator who granted them the Empresario role (matched via the `creado_por` field).
+
+The response includes:
+
+```json
+{
+  "nombre": "Peña Cultural El Olivo",
+  "username": "elolivo",
+  "num_eventos": 8,
+  "likes_totales": 312,
+  "seguidores_totales": 47,
+  "evento_top": {
+    "nombre": "Noche de Soleares",
+    "likes": 89
+  },
+  "eventos": [
+    { "nombre": "Noche de Soleares", "likes": 89 },
+    { "nombre": "Feria Gastronómica", "likes": 64 }
+  ]
+}
+```
+
+`seguidores_totales` counts the rows in the `amigos` table where `id_amigo` equals the organizer's `id_usuario` — the total number of users who follow them.
+
+<Warning>
+Attempting to access statistics for a user who is not an Empresario returns a `400` error. Accessing statistics for an Empresario you did not create (as an Administrator) returns a `403` error.
+</Warning>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="User roles and permissions" icon="shield" href="/features/user-roles">
+    How the Empresario role affects what appears on a public profile.
+  </Card>
+  <Card title="Saving and managing favorites" icon="heart" href="/features/favorites">
+    How favorites appear on Cliente public profiles.
+  </Card>
+  <Card title="Social API reference" icon="code" href="/api/social">
+    Full endpoint reference for follow toggle, friends list, user search, and follow status.
+  </Card>
+  <Card title="Profile API reference" icon="user" href="/api/profile">
+    Public profile endpoint details including role-based response shapes.
+  </Card>
+</CardGroup>

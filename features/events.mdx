@@ -1,0 +1,141 @@
+---
+title: 'Event discovery and browsing on LebriJaleo'
+description: 'Browse, filter, and create cultural events on LebriJaleo. Learn about the cartelera, categories, search, event fields, and how Empresarios publish events.'
+keywords: ['events', 'cartelera', 'categories', 'filter', 'create event', 'flamenco', 'lebrija']
+---
+
+The cartelera is the heart of LebriJaleo — a live billboard of upcoming cultural events in Lebrija. Every user, authenticated or not, can browse the full event feed, filter by category or date, and search by name or venue. Empresarios with an organizer account can publish, edit, and delete their own events directly from the platform.
+
+## The cartelera
+
+When you open LebriJaleo, the home screen loads all upcoming events sorted by date. Past events are hidden by default; they only appear if you manually set a date filter that reaches back in time.
+
+Each event is displayed as a card with the following fields:
+
+| Field | Description |
+|---|---|
+| `nombre` | Event title |
+| `lugar` | Venue or location |
+| `fecha` | Date (ISO format, displayed localized) |
+| `hora` | Start time |
+| `precio` | Ticket price in euros (0 = free) |
+| `cartel_url` | Banner image URL |
+| `categoria` | One of the eight available categories |
+| `aforo_max` | Maximum capacity (optional) |
+| `estado` | Current status: `Activo`, `Publicado`, or `Cancelado` |
+| `likes` | Number of users who have favorited the event |
+
+<Info>
+The `likes` count is computed server-side from the `favoritos` table and returned with every event response. It reflects the live total at the time of the request.
+</Info>
+
+## Filtering and search
+
+LebriJaleo gives you three ways to narrow the cartelera:
+
+<CardGroup cols={2}>
+  <Card title="Search by name or venue" icon="magnifying-glass">
+    Type in the search bar to filter events by their title (`nombre`) or location (`lugar`). The filter is case-insensitive and updates in real time.
+  </Card>
+  <Card title="Filter by category" icon="tag">
+    Use the categories dropdown (web) or the filter panel (mobile) to select one or more categories. Multiple selections are additive — the cartelera shows events matching any selected category.
+  </Card>
+  <Card title="Date range picker" icon="calendar">
+    Choose a start and end date to show only events within that window. When no range is set, the cartelera defaults to today through the ninth upcoming event.
+  </Card>
+  <Card title="Clear filters" icon="x">
+    Remove individual category tags with the × button, or click "Limpiar" to reset all category filters at once. Clear the date range separately with its own reset control.
+  </Card>
+</CardGroup>
+
+### Available categories
+
+LebriJaleo supports eight event categories drawn from `CATEGORIAS_DISPONIBLES` in the home page source:
+
+```
+Flamenco · Gastronomía · Música · Cultura · Teatro · Deporte · Arte · Ocio Nocturno
+```
+
+<Tabs>
+  <Tab title="Web">
+    On desktop, the category dropdown appears in the top-right header. Click **Categorías** to open it and select as many categories as you need. Active filters appear as dismissible tags in the right-hand sidebar panel. The date range picker also lives in that sidebar.
+
+    On smaller web viewports, both filters move into a slide-in drawer triggered by the grid icon in the header.
+  </Tab>
+  <Tab title="Mobile">
+    Tap the filter icon in the header to open a full-screen modal. The categories appear as a two-column button grid. Active filters display below the grid with individual dismiss controls. The date range picker is at the bottom of the same modal.
+  </Tab>
+</Tabs>
+
+## Event detail page
+
+Tapping or clicking an event card opens its detail page. In addition to the card fields listed above, the detail view fetches organizer information from the backend:
+
+- **`organizador_nombre` / `organizador_username`** — the display name and handle of the Empresario who created the event
+- **`organizador_avatar`** — the organizer's profile picture
+- **`creador_nombre` / `creador_username`** — the Administrator who granted the organizer their role (sourced from the `creado_por` field on the user record)
+
+Authenticated users see a heart icon on the detail page to toggle the event as a favorite. See [Saving and managing favorite events](/features/favorites) for how this works.
+
+### Event statuses
+
+| Status | Meaning |
+|---|---|
+| `Activo` | The event is live and visible on the cartelera |
+| `Publicado` | The event has been submitted but may not be active yet |
+| `Cancelado` | The event was cancelled; it remains in the database but is no longer promoted |
+
+<Warning>
+An Empresario whose organizer role is revoked by an Administrator will have all their `Activo` events automatically set to `Cancelado`. This happens server-side at the moment the role is revoked and cannot be undone.
+</Warning>
+
+## Creating events (Empresarios only)
+
+Only users with the **Empresario** role can create events. If you need organizer access, contact your platform Administrator. See [User roles and permissions](/features/user-roles) for how to request the role.
+
+<Steps>
+  <Step title="Open the event creation form">
+    Navigate to the create-event page from the sidebar. The form is only accessible to authenticated Empresarios — other roles will see an authorization error.
+  </Step>
+  <Step title="Fill in the event details">
+    Complete all required fields:
+
+    | Field | Required | Notes |
+    |---|---|---|
+    | Title | Yes | Maps to `nombre` |
+    | Description | Yes | Free-text description |
+    | Category | Yes | Must be one of the eight available categories |
+    | Date & time | Yes | Must be a future date/time — past dates are rejected |
+    | Location | Yes | Maps to `lugar` |
+    | Price | Yes (if not free) | Set `isFree` to skip the price field |
+    | Capacity | No | Maps to `aforo_max` |
+    | Banner image | Yes | Uploaded to Supabase Storage; `jpg`, `jpeg`, `png`, `gif`, `webp` accepted |
+  </Step>
+  <Step title="Submit the form">
+    On submission, the banner image is uploaded first and a public `cartel_url` is returned from Supabase Storage. The event record is then inserted into the database with `estado` set to `Activo` and `id_empresario` set to your user ID.
+  </Step>
+  <Step title="Manage your events">
+    After creation, your events appear in the **Mis Eventos** section. You can edit any field (including replacing the banner) or delete an event entirely. Deleting an event also removes all associated favorites from the database.
+  </Step>
+</Steps>
+
+<Tip>
+The event form sends data as `multipart/form-data` because the banner image is uploaded in the same request. If you are calling the API directly, make sure your client sends a `multipart/form-data` body — not JSON.
+</Tip>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="User roles and permissions" icon="users" href="/features/user-roles">
+    Learn how to become an Empresario and what each role can do.
+  </Card>
+  <Card title="Saving and managing favorites" icon="heart" href="/features/favorites">
+    How the likes counter works and how users build their favorites feed.
+  </Card>
+  <Card title="Events API reference" icon="code" href="/api/events">
+    Full endpoint reference for creating, reading, updating, and deleting events.
+  </Card>
+  <Card title="Web pages overview" icon="browser" href="/web/pages">
+    How the Next.js app renders the cartelera and event detail pages.
+  </Card>
+</CardGroup>

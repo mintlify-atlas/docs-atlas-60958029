@@ -1,0 +1,126 @@
+---
+title: "Deploying the LebriJaleo web app to Vercel"
+description: "How to build and deploy the LebriJaleo Next.js web app to Vercel, including environment variable setup and custom domain configuration."
+keywords: ["nextjs", "vercel", "deployment", "web app", "next.js 16", "environment variables"]
+---
+
+The LebriJaleo web app is a Next.js 16 application located in the `lebrijaleo/` directory. Vercel is the recommended deployment target because it provides first-class Next.js support with zero additional configuration.
+
+## Prerequisites
+
+- A [Vercel](https://vercel.com) account connected to your GitHub organization or personal account
+- The LebriJaleo backend deployed and its public URL available (see [Deploying the backend](/deployment/backend))
+- Your Supabase project URL and anon key
+
+## Environment variables
+
+The web app requires the following environment variables at build time and runtime:
+
+| Variable | Description |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | The public URL of your deployed FastAPI backend |
+| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anon (public) key |
+
+For local development, create a `.env.local` file in the `lebrijaleo/` directory:
+
+```bash .env.local
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-supabase-anon-key>
+```
+
+<Warning>
+All three variables are prefixed with `NEXT_PUBLIC_`, which means they are bundled into the client-side JavaScript. Do not use your Supabase **service role key** for any of these variables.
+</Warning>
+
+## Running locally
+
+<Steps>
+  <Step title="Install dependencies">
+    From the `lebrijaleo/` directory:
+
+    ```bash
+    npm install
+    ```
+  </Step>
+
+  <Step title="Create the .env.local file">
+    Add the three environment variables listed above.
+  </Step>
+
+  <Step title="Start the development server">
+    ```bash
+    npm run dev
+    ```
+
+    The app will be available at `http://localhost:3000`.
+  </Step>
+</Steps>
+
+## Deploying to Vercel
+
+<Steps>
+  <Step title="Import your repository">
+    In the Vercel dashboard, click **Add New Project** and import your GitHub repository.
+  </Step>
+
+  <Step title="Set the root directory">
+    Vercel auto-detects the framework, but because the Next.js app lives in a subdirectory, set the **Root Directory** to `lebrijaleo` before deploying.
+  </Step>
+
+  <Step title="Add environment variables">
+    In the **Environment Variables** section, add the three variables:
+
+    ```
+    NEXT_PUBLIC_API_URL        = https://your-backend.railway.app
+    NEXT_PUBLIC_SUPABASE_URL   = https://<ref>.supabase.co
+    NEXT_PUBLIC_SUPABASE_ANON_KEY = <your-anon-key>
+    ```
+  </Step>
+
+  <Step title="Deploy">
+    Click **Deploy**. Vercel runs `npm run build` and publishes the output. Subsequent pushes to your production branch trigger automatic redeployments.
+  </Step>
+</Steps>
+
+## Build command
+
+Vercel detects the `next build` script automatically. If you need to override it, use:
+
+```bash
+npm run build
+```
+
+This runs `next build` and produces a standard Next.js build output that Vercel serves from its edge network.
+
+## Custom domain
+
+<Steps>
+  <Step title="Open domain settings">
+    Go to your project in the Vercel dashboard and click **Settings → Domains**.
+  </Step>
+
+  <Step title="Add your domain">
+    Enter your custom domain (e.g. `lebrijaleo.com`) and click **Add**.
+  </Step>
+
+  <Step title="Update DNS records">
+    Vercel will provide DNS records (an `A` record or `CNAME`). Add these at your domain registrar.
+  </Step>
+
+  <Step title="Update CORS in the backend">
+    Add your custom domain to the `ALLOWED_ORIGINS` list in `backend/main.py` and redeploy the backend. See [Deploying the backend](/deployment/backend) for details.
+  </Step>
+</Steps>
+
+<Tip>
+After adding a custom domain, update `NEXT_PUBLIC_API_URL` in your Vercel environment variables if the backend URL has also changed, then trigger a redeployment.
+</Tip>
+
+## Related pages
+
+- [Web app setup](/web/setup)
+- [Web app authentication](/web/authentication)
+- [Deploying the backend](/deployment/backend)
+- [Building and publishing the mobile app](/deployment/mobile)

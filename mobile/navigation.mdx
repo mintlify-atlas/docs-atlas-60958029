@@ -1,0 +1,139 @@
+---
+title: 'Mobile app navigation and screen layout'
+description: 'Understand how LebriJaleo uses Expo Router file-based routing, the root Stack layout, tab screens, and role-specific routes for each user type.'
+keywords: ['expo router', 'navigation', 'tabs', 'stack', 'file-based routing', 'lebrijaleo', 'screens']
+---
+
+LebriJaleo uses Expo Router's file-based routing system, where every file inside the `app/` directory automatically becomes a route. Navigation is driven by a root `Stack` that contains unauthenticated screens (login, register) and a `(tabs)` group that holds all main content screens. The bottom tab bar is hidden in favor of a sidebar drawer (`Sidebar` component) accessible from every tab screen.
+
+## How file-based routing works
+
+Expo Router maps the file system inside `app/` directly to navigation routes:
+
+| File path | Route |
+|---|---|
+| `app/index.tsx` | `/` (redirects to `/login`) |
+| `app/login.tsx` | `/login` |
+| `app/register.tsx` | `/register` |
+| `app/modal.tsx` | `/modal` |
+| `app/(tabs)/index.tsx` | `/(tabs)` — home screen |
+| `app/(tabs)/favorites.tsx` | `/(tabs)/favorites` |
+| `app/event/[id].tsx` | `/event/:id` — dynamic event detail |
+
+Parenthesized segments like `(tabs)` are **route groups**: they affect file organization but do not appear in the URL path.
+
+## Root layout
+
+The root layout is defined in `app/_layout.tsx`. It wraps the entire app in a `ThemeProvider` (supporting light and dark mode via `useColorScheme`) and sets up the root `Stack` navigator.
+
+```tsx app/_layout.tsx
+import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+
+export default function RootLayout() {
+  const colorScheme = useColorScheme();
+
+  return (
+    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+      <StatusBar style="auto" />
+    </ThemeProvider>
+  );
+}
+```
+
+All headers are hidden globally (`headerShown: false`). Each screen manages its own header or top bar using `SafeAreaView` and custom components.
+
+## Stack screens
+
+The root stack contains three top-level screens outside the tab group:
+
+| Screen | File | Description |
+|---|---|---|
+| `index` | `app/index.tsx` | Entry point; immediately redirects to `/login` |
+| `login` | `app/login.tsx` | Email + password sign-in form |
+| `register` | `app/register.tsx` | New account registration form |
+| `modal` | `app/modal.tsx` | Generic modal overlay |
+
+### Event detail stack
+
+Dynamic event routes live under `app/event/`:
+
+| File | Route | Description |
+|---|---|---|
+| `app/event/[id].tsx` | `/event/:id` | Full event detail page |
+| `app/event/edit/` | `/event/edit/...` | Edit event screens (Empresario only) |
+
+## Tab group
+
+The `(tabs)` route group is defined in `app/(tabs)/_layout.tsx`. It renders an Expo Router `<Tabs>` navigator with the bottom tab bar hidden — all tab navigation is handled by the `Sidebar` drawer component rendered inside each screen.
+
+```tsx app/(tabs)/_layout.tsx
+import { Tabs } from 'expo-router';
+
+export default function TabLayout() {
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: { display: 'none' }, // navigation via Sidebar drawer
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: 'Inicio' }} />
+      <Tabs.Screen name="explore" options={{ title: 'Explorar' }} />
+    </Tabs>
+  );
+}
+```
+
+<Note>
+Even though only `index` and `explore` are declared in the `<Tabs>` component, all files inside `app/(tabs)/` are valid routes and accessible via `router.push()` or `<Link href>`. The sidebar drawer links to each screen directly by its href.
+</Note>
+
+### Tab screens
+
+| File | Route | Role | Description |
+|---|---|---|---|
+| `index.tsx` | `/(tabs)` | All | Home / cartelera — browse and filter upcoming events |
+| `explore.tsx` | `/(tabs)/explore` | All | Explore / discover events and categories |
+| `favorites.tsx` | `/(tabs)/favorites` | Authenticated | Saved/liked events for the current user |
+| `social.tsx` | `/(tabs)/social` | Authenticated | Following and friends activity feed |
+| `my-events.tsx` | `/(tabs)/my-events` | Empresario | Events published by the logged-in organizer |
+| `my-organizers.tsx` | `/(tabs)/my-organizers` | Admin | Manage organizer (Empresario) accounts |
+| `create-event.tsx` | `/(tabs)/create-event` | Empresario | Form to create a new event |
+| `profile/` | `/(tabs)/profile/...` | All | Profile screens (see below) |
+
+### Profile screens
+
+The `profile/` sub-directory inside `(tabs)` provides three screens:
+
+| File | Route | Description |
+|---|---|---|
+| `profile/index.tsx` | `/(tabs)/profile` | View own profile |
+| `profile/[id].tsx` | `/(tabs)/profile/:id` | View another user's public profile |
+| `profile/edit.tsx` | `/(tabs)/profile/edit` | Edit own profile details |
+
+## Sidebar navigation
+
+Every main tab screen includes the `<Navbar>` component (`components/layout/Sidebar`), which renders a slide-in drawer. The sidebar provides links to all tab routes and surfaces role-based items (e.g., "My Events" and "Create Event" only appear for Empresario users, "Manage Organizers" only for Admins). This replaces the hidden bottom tab bar as the primary navigation mechanism.
+
+## Deep linking
+
+Expo Router automatically configures deep linking based on the file structure. The scheme is defined in `app.json`. Links of the form `lebrijaleo://event/42` open the event detail screen for event ID 42.
+
+<Tip>
+When navigating programmatically, use `router.push('/event/42')` for forward navigation or `router.replace('/(tabs)')` when you want to replace the current history entry (for example, after a successful login).
+</Tip>
+
+## Related pages
+
+- [Authentication in the mobile app](/mobile/authentication) — how protected routes redirect to login
+- [Mobile setup](/mobile/setup) — installing and running the app
+- [User roles and permissions](/features/user-roles) — which screens each role can access
